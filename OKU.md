@@ -2,7 +2,16 @@
 
 > **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
 
-Masaüstü uygulaması arayüz denemesidir. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması, gerçek sensör bağlantısı, müdahale süresini hesaplama ve geçmişe yazma bu demoda yoktur.
+PySide6 penceresi arayüz denemesidir. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması ve kalıcı kayıt yoktur.
+
+## Tarayıcıda 201/A yakınlık testi
+
+1. Arduino seri monitörünü ve aynı portu kullanan sekmeleri kapatın. MediSense.html dosyasını masaüstü Chrome veya Edge ile açın.
+2. **Arduino bağla** düğmesinden UNO'nun USB seri portunu seçin. 201/A yanında canlı mesafeyi kontrol edin.
+3. Sensörün önüne 10–15 cm mesafede düz bir nesne koyun. Arka arkaya iki geçerli ölçüm 20 cm veya altında olduğunda yakınlık alarmı başlar. Ekrandaki alarmı **Müdahale edildi** ile kapatın. Yeni denemeden önce nesneyi iki geçerli ölçüm boyunca 20 cm dışına çıkarın.
+4. Bu testte yaklaşma uyarı üretir. Nihai yatak çıkışı akışı ayrıca geliştirilecektir. Diğer yataklar simülasyonda kalır.
+
+Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Eski yakınlık demosunun yankı süresi ve LED bilgisi içeren satırlarını da okuyabilir. Eski demoda donanım uzaklaşınca kendi kendine susar. PySide6 başlatıcısında Python seri bağlantısı henüz yoktur.
 
 ## Windows ve PyCharm
 
@@ -51,6 +60,6 @@ OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek e
 
 ## Arayüzü deneme
 
-MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Python sürümü aynı yerel dosyayı PySide6 Qt WebEngine penceresinde gösterir. Her ikisi de aynı örnek verileri kullanır. Gerçek bağlantı ve kimlik denetimi yoktur.
+MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Python sürümü aynı yerel dosyayı PySide6 Qt WebEngine penceresinde gösterir. Başlangıçta her ikisi de örnek verileri kullanır. Tarayıcıda isteğe bağlı seri bağlantı bulunur.
 
 Tüm servis görünümü başlangıçta açıktır. Hastalarım, canlı takipte Selin Y. adına atanmış üç hastayı gösterir. Kat planında diğer yataklar soluk görünür. Bir yatağa tıklayarak bilgi penceresini açabilirsiniz. Sağ üstteki düğmeyle tema değişir. 201/A yatağında alarmı deneyin ve Müdahale edildi ile kapatın.

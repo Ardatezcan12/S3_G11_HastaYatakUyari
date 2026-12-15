@@ -449,7 +449,7 @@ main{padding-top:4px}
 }
 #toast{max-width:calc(100vw - 28px)}
 @media(max-width:860px){#toast{right:14px}.tile img{width:80%;align-self:center}}
-</style>
+header{flex-wrap:wrap}.usbBtn{background:var(--scrub-soft);color:var(--scrub);font-size:13px;padding:8px 12px;border-radius:10px}[data-usb],[data-reading]{font-variant-numeric:tabular-nums} [data-usb]{font-size:13px}</style>
 </head>
 <body>
 <nav id="rail"></nav>
@@ -646,7 +646,7 @@ function strip(){
   const keys=Object.keys(S.alarms).sort((a,b)=>S.alarms[a].start-S.alarms[b].start)
   $('#strip').innerHTML=keys.map(k=>{const b=byKey(k)
     return '<div class="alarm" data-lvof="'+k+'" data-lv="fast">'+timer(k)
-      +'<div><div class="alarm-bed"><span class="code">'+b.room+'<small>'+b.bed+'</small></span><span class="pt">'+b.patient+'</span></div><div class="what">Yataktan çıktı, '+S.alarms[k].at+'. Hemşire: '+b.nurse+'</div></div>'
+      +'<div><div class="alarm-bed"><span class="code">'+b.room+'<small>'+b.bed+'</small></span><span class="pt">'+b.patient+'</span></div><div class="what">'+(S.alarms[k].sensor?(usb.exitTest?'Yatak çıkışı testi':'Yakınlık uyarısı'):'Yataktan çıktı')+', '+S.alarms[k].at+'. Hemşire: '+b.nurse+'</div></div>'
       +'<div class="goaltext" data-goal="'+k+'"></div>'
       +'<button class="btn-alarm" onclick="resolve(\''+k+'\')">Müdahale edildi</button></div>'}).join('')
 }
@@ -666,7 +666,7 @@ function live(){
   return h+'<div class="beds">'+beds.filter(b=>!S.mine||b.nurse===ME).map(b=>{
     const al=S.alarms[b.key],cls=al?'is-alarm':!b.patient?'is-empty':''
     return '<button class="tile '+cls+'"'+(al?' data-lvof="'+b.key+'" data-lv="fast"':'')+' onclick="detail(\''+b.key+'\')" aria-label="Yatak '+label(b)+'">'
-      +'<div class="tile-top"><span class="code">'+b.room+'<small>'+b.bed+'</small></span>'+(al?timer(b.key):'<span class="state"><i></i>'+(b.patient?'İzleniyor':'Boş')+'</span>')+'</div>'
+      +'<div class="tile-top"><span class="code">'+b.room+'<small>'+b.bed+'</small></span>'+(al?timer(b.key):'<span class="state"><i></i>'+(b.key==='201A'&&(usb.port||usb.status==='Bağlantı kesildi')?'<span data-reading></span>':b.patient?'İzleniyor':'Boş')+'</span>')+'</div>'
       +'<img alt="" src="'+(al?img.alert:b.patient?img.active:img.empty)+'">'
       +'<div class="pt">'+(b.patient||'Hasta atanmadı')+'</div>'
       +'<div class="meta"><span>'+(b.nurse||'Hemşire yok')+'</span><span>'+b.sensor+'</span></div></button>'}).join('')+'</div>'
@@ -713,7 +713,7 @@ function list(i){
 function settings(){
   const calm=document.body.classList.contains('calm')
   return '<h1>Ayarlar</h1><p class="lede">Değişiklikler bu oturumda geçerlidir.</p><div class="settings">'
-    +'<div class="panel wide"><div><h2>Arduino ve uyarı donanımı</h2><p>HC-SR04 mesafeyi ölçer. Yatak çıkışı uyarısında buzzer çalar ve LED yanar. İkisi de son açık uyarıya müdahale edilince kapanır.</p>'+hardwareStatus()+'<label class="field">Bağlantı noktası<select><option>Simülasyon</option><option>COM3, örnek bağlantı</option></select></label><p class="note">Önizlemede seri port açılmaz.</p></div><img alt="Arduino kartı ve HC-SR04 sensörü" src="'+img.sensor+'"></div>'
+    +'<div class="panel wide"><div><h2>Arduino ve uyarı donanımı</h2>'+testPanel()+''+usbControls()+'<p class="note">Chrome veya Edge’de Arduino portunu seç. Diğer yataklar simülasyondadır. Müdahale sonrası testi ilk adımdan tekrarla.</p></div><img alt="Arduino kartı ve HC-SR04 sensörü" src="'+img.sensor+'"></div>'
     +'<div class="panel"><h2>Müdahale süresi hedefleri</h2><p>İlk süreye kadar müdahale hızlı sayılır. İkinci süre aşılınca uyarı kritik olur.</p><div class="inline"><label class="field">Hızlı müdahale<input aria-label="Hızlı müdahale üst sınırı, saniye" type="number" min="5" max="120" value="'+S.fast+'" onchange="setGoal(\'fast\',this.value)"></label><label class="field">Kritik eşik<input aria-label="Kritik eşik, saniye" type="number" min="10" max="300" value="'+S.crit+'" onchange="setGoal(\'crit\',this.value)"></label></div>'
     +'<div class="scale"><div data-lv="fast">Hızlı<small>0–'+S.fast+' sn</small></div><div data-lv="late">Geç<small>'+(S.fast+1)+'–'+S.crit+' sn</small></div><div data-lv="crit">Kritik<small>'+(S.crit+1)+' sn ve üzeri</small></div></div></div>'
     +'<div class="panel"><h2>Uyarı</h2><label class="check"><input type="checkbox" role="switch" '+(S.sound?'checked':'')+' onchange="setAlarmAudio(this.checked)"><span>Bilgisayarda uyarı sesi çal<small>Bu ayar Arduino üzerindeki buzzer ve LED’i etkilemez.</small></span></label>'+reminderMenu()+soundPanel()+'<label class="check motion"><input aria-label="Hareketi azalt" type="checkbox" role="switch" '+(calm?'checked':'')+' onchange="document.body.classList.toggle(\'calm\',this.checked)"><span class="motion-pic" aria-hidden="true"><span class="moving">'+toolIcon('M2 12h4l3-8 5 16 3-8h5')+'</span><span class="paused">'+toolIcon('M8 5v14M16 5v14')+'</span></span><span class="motion-text">Hareketi azalt<small>Animasyonları durdurur. Uyarılar sabit renkte kalır.</small></span></label></div></div>'
@@ -725,31 +725,166 @@ function setGoal(k,v){
   render()
 }
 
+// Tarayıcıdaki 201/A yakınlık denemesi. Diğer yataklar simülasyonda.
+const usb={port:null,reader:null,busy:false,stop:false,status:'Simülasyon',cm:null,mode:'',armed:false,exitTest:true,since:null,samples:0,previous:0}
+// 100 ms aralıklı ölçümlerde hem süreyi hem örnek sayısını doğrula.
+function resetWindow(){
+  usb.since=null
+  usb.samples=0
+}
+function sustained(matches, duration, now){
+  if(!matches || now-usb.previous>350)resetWindow()
+  usb.previous=now
+  if(!matches)return false
+  if(usb.since===null)usb.since=now
+  ++usb.samples
+  return now-usb.since>=duration && usb.samples>=Math.ceil(duration/125)
+}
+
+function restartTest(){
+  usb.armed=false
+  resetWindow()
+}
+function testPanel(){
+  return '<label class="field">201/A · Masa testi<select '+(S.alarms['201A']?'disabled':'')+' onchange="usb.exitTest=this.value===&quot;exit&quot;;restartTest();render()">'+
+    '<option value="exit" '+(usb.exitTest?'selected':'')+'>Yatak çıkışı</option><option value="near" '+(!usb.exitTest?'selected':'')+'>Yaklaşma</option></select></label>'+
+    '<p>'+(usb.exitTest?'Önce 1 sn boyunca 20 cm veya daha yakın bir nesne göster. Sonra 3 sn boyunca en az 25 cm ölçülürse alarm başlar.':'Önce 1 sn boyunca en az 25 cm ölçülsün. Sonra 3 sn boyunca 20 cm veya daha yakın bir nesne göster.')+' Yankı alınmazsa süre sıfırlanır.</p>'
+}
+function testStage(){
+  if(S.alarms['201A']?.sensor)return 'Müdahale bekleniyor'
+  if(!usb.armed)return usb.exitTest?'Yakın nesne bekleniyor':'Uzak nesne bekleniyor'
+  if(usb.since===null)return 'İzleniyor'
+  return 'Doğrulanıyor · '+Math.min(3,(usb.previous-usb.since)/1000).toFixed(1).replace('.',',')+' / 3 sn'
+}
+function usbControls(){
+  return '<button class="usbBtn" onclick="toggleUsb()" '+(usb.busy?'disabled':'')+'>'+(usb.port?'Bağlantıyı kes':'Arduino bağla')+'</button> <strong data-usb></strong>'
+}
+function paintUsb(){
+  const value=usb.cm===null?usb.status:usb.cm.toFixed(1).replace('.',',')+' cm'
+  document.querySelectorAll('[data-usb]').forEach(el=>el.textContent=usb.port?'201/A · '+value+(usb.cm===null?'':' · '+testStage())+(usb.mode==='bench'?' · Eski kart demosu':''):usb.status)
+  document.querySelectorAll('[data-reading]').forEach(el=>el.textContent=value)
+}
+async function alarmCommand(on){
+  if(usb.mode!=='serial'||!usb.port?.writable)return
+  let writer
+  try{
+    writer=usb.port.writable.getWriter()
+    await writer.write(new TextEncoder().encode(on?'A1\n':'A0\n'))
+  }catch{toast('Arduino komutu gönderilemedi','crit')}
+  finally{writer?.releaseLock()}
+}
+function usbSample(line){
+  const modern=/^D,(-1|\d{1,3}(?:\.\d+)?)$/.exec(line)
+  const legacy=/^(\d{1,6}) (00|01|10)$/.exec(line)
+  if(!modern&&!legacy)return
+  if(!usb.mode){
+    usb.mode=modern?'serial':'bench'
+    if(modern&&S.alarms['201A']?.sensor)alarmCommand(true)
+  }
+  if((usb.mode==='serial')!==!!modern)return
+  if(Date.now()-usb.last>3000)restartTest()
+  usb.last=Date.now()
+  const cm=modern?Number(modern[1]):Number(legacy[1])/58
+  if(cm<2||cm>400){
+    resetWindow()
+    usb.cm=null;usb.status='Ölçüm yok';paintUsb();return
+  }
+  usb.cm=cm
+  const now=performance.now()
+  const resting=usb.exitTest?cm<=20:cm>=25
+  const moved=usb.exitTest?cm>=25:cm<=20
+  if(!S.alarms['201A']){
+    if(!usb.armed){
+      if(sustained(resting,1000,now)){
+        usb.armed=true
+        resetWindow()
+      }
+    }else if(sustained(moved,3000,now)){
+      restartTest()
+      if(dlg.open)dlg.close()
+      raise('201A',true)
+      alarmCommand(true)
+    }
+  }
+  paintUsb()
+}
+async function toggleUsb(){
+  if(usb.busy)return
+  if(usb.reader){
+    if(usb.mode==='serial'&&S.alarms['201A']?.sensor){toast('Önce 201/A uyarısına müdahale et.','crit');return}
+    usb.stop=true
+    await usb.reader.cancel().catch(()=>{})
+    return
+  }
+  if(S.alarms['201A']&&!S.alarms['201A'].sensor){toast('Önce 201/A deneme uyarısını kapat.','crit');return}
+  if(!navigator.serial){
+    usb.status='Seri bağlantı için dosyayı Chrome veya Edge ile aç.'
+    paintUsb();return
+  }
+  prepareChime()
+  usb.busy=true
+  let port,watch
+  try{
+    port=await navigator.serial.requestPort()
+    await port.open({baudRate:9600})
+    const reader=port.readable.getReader()
+    Object.assign(usb,{port,reader,busy:false,stop:false,status:'Veri bekleniyor',cm:null,mode:'',last:Date.now(),armed:false})
+    resetWindow()
+    render()
+    watch=setInterval(()=>{
+      if(Date.now()-usb.last>3000){
+        usb.cm=null;usb.status='Sensör verisi yok';restartTest();paintUsb()
+      }
+    },500)
+    const decoder=new TextDecoder()
+    let buffer=''
+    while(!usb.stop){
+      const {value,done}=await reader.read()
+      if(done)break
+      const lines=(buffer+decoder.decode(value,{stream:true})).split('\n')
+      buffer=lines.pop()
+      if(buffer.length>128)buffer=''
+      for(const line of lines)usbSample(line.trim())
+    }
+    usb.status=usb.stop?'Simülasyon':'Bağlantı kesildi'
+  }catch(e){
+    usb.status=e.name==='NotFoundError'?'Simülasyon':usb.port?'Bağlantı kesildi':'Port açılamadı. Seri monitörü kapatıp tekrar dene.'
+  }finally{
+    clearInterval(watch)
+    usb.reader?.releaseLock()
+    if(port)await port.close().catch(()=>{})
+    Object.assign(usb,{port:null,reader:null,busy:false,cm:null,mode:''})
+    render()
+  }
+}
+
 function hardwareStatus(){
+  if(usb.port||usb.status!=='Simülasyon')return ''
   const active=Object.keys(S.alarms).length>0
   const speaker=toolIcon('M2 9h4l6-5v16l-6-5H2Z '+(active?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6'))
   return '<div class="hw '+(active?'on':'')+'"><span>'+speaker+'Buzzer '+(active?'çalıyor':'kapalı')+'</span><span><i></i>LED '+(active?'yanıyor':'sönük')+'</span></div>'
 }
 function render(){
-  $('#hardware').innerHTML='Simülasyon '+hardwareStatus()
+  $('#hardware').innerHTML=usbControls()+hardwareStatus()
   entrance()
   rail();strip()
   const p=S.page
   view.innerHTML=p===1?live():p===0?overview():p===5?'<h1>Uyarı geçmişi</h1><p class="lede">Müdahale hedefi '+S.fast+' sn. Kritik eşik '+S.crit+' sn.</p>'+historyTable():p===6?settings():list(p)
   document.body.classList.toggle('warn',Object.keys(S.alarms).length>0)
   tick()
+  paintUsb()
 }
 function go(i){mobileOpen=false;S.page=i;S.fresh=null;render();window.scrollTo(0,0)}
 
-function raise(k){
+function raise(k,sensor=false){
   if(S.alarms[k])return
   fx.bus?.disconnect()
-  const d=new Date();S.alarms[k]={start:d.getTime(),at:clock(d)}
+  const d=new Date();S.alarms[k]={sensor,start:d.getTime(),at:clock(d)}
   if(S.sound){prepareChime();tone.volume=.35;tone.play().catch(()=>{})}
   render()
 }
 function demo(){
-  const b=beds.find(b=>b.patient&&!S.alarms[b.key])
+  const b=beds.find(b=>b.patient&&!S.alarms[b.key]&&!(usb.port&&b.key==='201A'))
   if(b){if(S.page!==1)S.page=1;raise(b.key)}
 }
 function resolve(k){
@@ -757,6 +892,7 @@ function resolve(k){
   const s=elapsed(k),b=byKey(k),lv=level(s)
   const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:ME}
   history.unshift(h);S.fresh=h
+  if(a.sensor){restartTest();alarmCommand(false)}
   delete S.alarms[k]
   if(!Object.keys(S.alarms).length){reminderBus?.disconnect();tone.pause();tone.currentTime=0;cue("done")}
   if(dlg.open)dlg.close()
@@ -772,11 +908,11 @@ function toast(t,lv){
 function detail(k){
   const b=byKey(k),al=S.alarms[k]
   dlg.innerHTML='<h2>Oda '+b.room+', yatak '+b.bed+'</h2><img alt="" src="'+(al?img.alert:b.patient?img.active:img.empty)+'">'
-    +'<dl class="dl"><dt>Hasta</dt><dd>'+(b.patient||'Atanmadı')+'</dd><dt>Hemşire</dt><dd>'+(b.nurse||'—')+'</dd><dt>Sensör</dt><dd>'+(b.sensor==='HC-SR04'?'HC-SR04, örnek bağlantı':'Simülasyon')+'</dd></dl>'
+    +'<dl class="dl"><dt>Hasta</dt><dd>'+(b.patient||'Atanmadı')+'</dd><dt>Hemşire</dt><dd>'+(b.nurse||'—')+'</dd><dt>Sensör</dt><dd>'+(b.sensor==='HC-SR04'?(usb.port?'HC-SR04 · <span data-reading></span>':'HC-SR04, örnek bağlantı'):'Simülasyon')+'</dd></dl>'
     +(al?'<div class="dlg-alarm" data-lvof="'+k+'" data-lv="fast">'+timer(k)+'<div data-goal="'+k+'"></div></div>':'')
     +'<div class="actions">'+(al?'<button onclick="dlg.close()">Kapat</button><button class="btn-alarm" onclick="resolve(\''+k+'\')">Müdahale edildi</button>'
-      :(b.patient?'<button onclick="dlg.close();raise(\''+k+'\')">Yatak çıkışını simüle et</button>':'')+'<button class="btn-main" onclick="dlg.close()">Kapat</button>')+'</div>'
-  dlg.showModal();tick()
+      :(b.patient&&!(usb.port&&k==='201A')?'<button onclick="dlg.close();raise(\''+k+'\')">Yatak çıkışını simüle et</button>':'')+'<button class="btn-main" onclick="dlg.close()">Kapat</button>')+'</div>'
+  dlg.showModal();paintUsb();tick()
 }
 
 function edit(j,del=false){
