@@ -8,7 +8,7 @@ Bu dosya OKU.md'deki planda eksik kalan noktaları toplar. **KARAR** ile işaret
 
 ## 0. Bugün (15 Aralık) bitmesi gerekenler
 
-- [ ] Sensör modeli kesinleşsin (bkz. madde 3)
+- [x] Sensör modeli HC-SR04 olarak kesinleşti (bkz. madde 3)
 - [ ] Python ↔ arayüz yöntemi seçilsin (bkz. madde 1)
 - [x] Git deposu açık, üç üye ekli (bkz. madde 11)
 - [ ] Madde 2'deki sınıf iskeletleri üzerinde anlaşılsın ve depoya konsun
@@ -75,11 +75,9 @@ Durum: ☐ iskelet kabul edilmedi
 
 ---
 
-## 3. Sensör modeli çelişkisi — KARAR
+## 3. Sensör modeli
 
-OKU.md'deki iş bölümü tablosunda **kızılötesi sensör**, demo bölümünde ve HTML'de **HC-SR04 ultrasonik** yazıyor. Biri seçilsin, diğer yerler düzeltilsin. Eşik değerleri ve arıza tespiti seçilen sensöre göre değişir.
-
-Durum: ☐ seçilmedi
+Mert, Arduino UNO ile HC-SR04 ultrasonik sensörü denedi. Yatak çıkış eşiği ve ölçüm filtresi henüz kesinleşmedi.
 
 ---
 
@@ -132,6 +130,8 @@ HC-SR04 yankı gelmezse zaman aşımında 0 ya da çok büyük değer döndürü
 ---
 
 ## 6. Arduino ↔ PC seri protokolü — Öneri (Mert)
+
+[Kart yazılımı ve test adımları](arduino/README.md) bu öneriyi uygular. Python bağlantısı henüz yok.
 
 - Baud: 9600, satır sonu `\n`, düz metin.
 - Arduino → PC:
