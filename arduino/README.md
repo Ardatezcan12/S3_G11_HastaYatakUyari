@@ -1,6 +1,6 @@
 # MediSense Arduino prototipi
 
-Bu sürüm bilgisayara mesafe gönderir ve bilgisayardan alarm komutu bekler. Tek başına çalışan 20 cm yakınlık demosundan farklıdır. Eğitim amaçlıdır. Masaüstü uygulaması henüz seri porta bağlanmıyor.
+Bu sürüm bilgisayara mesafe gönderir ve bilgisayardan alarm komutu bekler. Tek başına çalışan 20 cm yakınlık demosundan farklıdır. Eğitim amaçlıdır. Chrome veya Edge ile [201/A yakınlık testini](../OKU.md) çalıştırabilirsiniz. Python bağlantısı henüz yoktur.
 
 ## UNO bağlantıları
 
