@@ -32,8 +32,7 @@ void updateOutputs() {
   bool play = alarmActive && phase < 900 && phase % 300 < 180;
   if (playing != play) {
     playing = play;
-    if (play) tone(BUZZER, 3000);
-    else noTone(BUZZER);
+    digitalWrite(BUZZER, play); // Aktif buzzer: sabit HIGH en yüksek sesi verir, tone() gerekmez.
   }
 }
 
