@@ -62,6 +62,7 @@ class Veritabani:                       # SQLite erişimi tek yerden
 class Yatak:  yatak_id ("201/A"), oda, hasta, hemsire, durum: YatakDurumu
 class Uyari:  uyari_id, yatak_id, baslangic, mudahale, hemsire_id
               def sure_sn(self) -> int | None: ...
+              def degerlendirme(self, hizli_sn: int, kritik_sn: int) -> str: ...  # "hizli" | "gec" | "kritik"
 class TakipYoneticisi:
     def olcum_geldi(self, yatak_id: str, olcum: Olcum) -> None: ...   # durum makinesini işletir
     def mudahale_edildi(self, yatak_id: str, hemsire_id: int) -> None: ...
@@ -104,6 +105,23 @@ Kurallar:
 - Bu sınıf simüle sensörle birim testine çok uygun. `tests/test_takip.py` önerilir.
 
 ---
+
+## 4b. Müdahale süresi değerlendirmesi — Öneri (Oğuz)
+
+Arayüz prototipinde (MediSense.html) uygulandı. Gerçek uygulamada bu mantık Python'da `Uyari` sınıfında olmalı, arayüz yalnızca sonucu göstermeli.
+
+| Grup | Süre (varsayılan) | Ekranda |
+|---|---|---|
+| Hızlı | 0–15 sn | Yeşil |
+| Geç | 16–45 sn | Sarı |
+| Kritik | 45 sn sonrası | Kırmızı, "Tüm hemşirelere iletildi" |
+
+- Süre, uyarının başladığı andan "Müdahale edildi"ye basılana kadar geçen süredir. Hasta yatağa geri dönse de sayaç durmaz (madde 4'teki kilit kuralı).
+- İki eşik Ayarlar'dan değiştirilebilir. Kalıcı olması için `ayar` tablosunda ya da bir yapılandırma dosyasında tutulmalı. ☐ karar
+- Alarm sürerken ekranda canlı sayaç, hedefe kalan süre ve o anki grup görünür.
+- Müdahale kaydedilince grup uyarı geçmişine yazılır. Genel bakışta hedef sürede müdahale oranı ve grupların dağılımı gösterilir.
+- "Kritik" grubunda sadece ekranda mesaj var. Gerçekten başka hemşirelere bildirim gidecek mi? ☐ karar
+- Birim testi önerisi: 15, 16, 45, 46 sn sınır değerleri.
 
 ## 5. Arıza ile hasta yokluğunu ayırmak — Mert
 
