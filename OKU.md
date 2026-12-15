@@ -1,8 +1,8 @@
 # MediSense | MBP 207 · S3 G11
 
-> **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Sensör modeli, Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
+> **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
 
-Bu paket arayüz denemesidir. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması, gerçek sensör bağlantısı, müdahale süresini hesaplama ve geçmişe yazma bu demoda yoktur.
+Masaüstü uygulaması arayüz denemesidir. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması, gerçek sensör bağlantısı, müdahale süresini hesaplama ve geçmişe yazma bu demoda yoktur.
 
 ## Windows ve PyCharm
 
@@ -17,7 +17,7 @@ Canlı takip ekranı açılır. Sol alttaki Giriş ekranı düğmesi örnek otur
 
 | Üye | Kendisinin yazıp savunacağı OOP bölümü | Diğer sorumluluklar |
 |---|---|---|
-| Mert Mustafa Arısoy | Sensör okuma ve simülasyon | Kızılötesi sensör, LED, buzzer, Arduino bağlantısı, ayarlar, donanım demosu |
+| Mert Mustafa Arısoy | Sensör okuma ve simülasyon | HC-SR04 ultrasonik sensör, LED, buzzer, Arduino bağlantısı, ayarlar, donanım demosu |
 | Arda Tezcan | Hasta ve hemşire kayıtları | SQLite ve SQL belgesi, giriş ve kişi ekranları, depo ve son paket kontrolü |
 | Oğuz Kaan Kutal | Yatak atamaları, uyarı ve müdahale süresi | Canlı takip, genel bakış, yatak ve geçmiş ekranları, ekran görüntüleri |
 
@@ -47,7 +47,7 @@ Her üye kendi bölümünün UML ve README bilgilerini güncellesin, kendi hesab
 
 ## Yapay zekâ beyanı için taslak
 
-OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek ekran içerikleri, uyarı sesi, iş bölümü ve test planı hazırlandı. Kullanılan gerçek dosyaları ve sonradan alınan destekleri teslim öncesinde ekleyin. Önceki README taslağındaki Claude beyanını koruyun. Arduino için yapay zekâ kullanımına ilişkin açık bir hüküm bulunmadığından ders sorumlusuyla netleştirin.
+OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek ekran içerikleri, uyarı sesi, iş bölümü ve test planı hazırlandı. Kullanılan gerçek dosyaları ve sonradan alınan destekleri teslim öncesinde ekleyin. Önceki README taslağındaki Claude beyanını koruyun. Codex, Arduino prototip yazılımının ve bağlantı şemasının hazırlanmasında, donanım testlerinde de kullanıldı. Arduino için yapay zekâ kullanımına ilişkin açık bir hüküm bulunmadığından ders sorumlusuyla netleştirin.
 
 ## Arayüzü deneme
 
