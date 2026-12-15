@@ -121,6 +121,36 @@ Arayüz prototipinde (MediSense.html) uygulandı. Gerçek uygulamada bu mantık 
 - "Kritik" grubunda sadece ekranda mesaj var. Gerçekten başka hemşirelere bildirim gidecek mi? ☐ karar
 - Birim testi önerisi: 15, 16, 45, 46 sn sınır değerleri.
 
+## 4c. Müdahale sonucu: hasta neden kalktı? — Öneri (Oğuz + Arda)
+
+Arayüz prototipinde uygulandı. "Müdahale edildi"ye basınca alarm hemen kapanır ve süre **o anda** kaydedilir. Ardından "Ne oldu?" penceresi açılır. Formu doldurmak müdahale süresini etkilemez.
+
+| Kod | Ekranda |
+|---|---|
+| `tuvalet` | Tuvalete gitmek istedi |
+| `su` | Su içmek / eşya almak |
+| `yuruyus` | Yürümek / hareket |
+| `huzursuz` | Huzursuz / kafa karışıklığı |
+| `dusme` | Düştü. Ek alanlar: yaralanma (yok / hafif / ciddi), hekime bildirildi mi |
+| `yanlis` | Yanlış alarm (hasta yataktaydı) |
+| `diger` | Diğer (not zorunlu olmalı mı? ☐ karar) |
+
+- Not alanı isteğe bağlı, en fazla 200 karakter.
+- "Sonra gir" ile pencere kapatılabilir. Sonucu girilmeyen kayıt geçmişte **Sonuç gir** düğmesiyle tamamlanır. Genel bakışta eksik sayısı görünür.
+- Genel bakışta "Yataktan kalkma nedenleri" dağılımı var. Düşmeler kırmızı.
+- `yanlis` sayısı sensör eşiğini ayarlamak için kullanılabilir (madde 4).
+- Python: `Uyari` sınıfına `sonuc`, `yaralanma`, `hekime_bildirildi`, `not_` alanları ve `sonuc_kaydet(...)` metodu. Kodlar bir `Enum` olsun.
+- Gerçek hasta verisi girilmeyecek. Not alanına demo sırasında kimlik bilgisi yazılmasın.
+
+Şemaya eklenecek sütunlar (madde 9, `uyari` tablosu):
+
+```sql
+  sonuc TEXT CHECK (sonuc IN ('tuvalet','su','yuruyus','huzursuz','dusme','yanlis','diger')),  -- NULL = girilmedi
+  yaralanma TEXT CHECK (yaralanma IN ('yok','hafif','ciddi')),   -- yalnızca sonuc='dusme'
+  hekime_bildirildi INTEGER NOT NULL DEFAULT 0,
+  not_metni TEXT
+```
+
 ## 5. Arıza ile hasta yokluğunu ayırmak — Mert
 
 HC-SR04 yankı gelmezse zaman aşımında 0 ya da çok büyük değer döndürür. Bu değer "hasta yok" ile karışmamalı.
@@ -186,7 +216,9 @@ CREATE TABLE uyari (
   hasta_id INTEGER REFERENCES hasta(hasta_id),
   baslangic TEXT NOT NULL,                   -- ISO 8601: '2026-12-18T10:24:11'
   mudahale TEXT,                             -- NULL = açık uyarı
-  hemsire_id INTEGER REFERENCES hemsire(hemsire_id)
+  hemsire_id INTEGER REFERENCES hemsire(hemsire_id),
+  sonuc TEXT, yaralanma TEXT,                -- madde 4c
+  hekime_bildirildi INTEGER NOT NULL DEFAULT 0, not_metni TEXT
 );
 ```
 
