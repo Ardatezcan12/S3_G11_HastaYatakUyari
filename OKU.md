@@ -1,0 +1,56 @@
+# MediSense | MBP 207 · S3 G11
+
+> **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Sensör modeli, Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
+
+Bu paket arayüz denemesidir. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması, gerçek sensör bağlantısı, müdahale süresini hesaplama ve geçmişe yazma bu demoda yoktur.
+
+## Windows ve PyCharm
+
+Klasörü açın. Python 3.12 ile sanal ortam oluşturun. PyCharm terminalinde aşağıdaki iki komutu sırayla çalıştırın.
+
+    python -m pip install -r requirements.txt
+    python main.py
+
+Canlı takip ekranı açılır. Sol alttaki Giriş ekranı düğmesi örnek oturumu gösterir. Ses seviyesini kontrol edip Uyarıyı dene düğmesine basın. 201 / A kartı ve zemin renk değiştirir. Müdahale edildi düğmesi uyarıyı ve sesi durdurur. Ayarlar'dan hareketi azaltabilir ve sesi kapatabilirsiniz.
+
+## Önerilen iş bölümü
+
+| Üye | Kendisinin yazıp savunacağı OOP bölümü | Diğer sorumluluklar |
+|---|---|---|
+| Mert Mustafa Arısoy | Sensör okuma ve simülasyon | Kızılötesi sensör, LED, buzzer, Arduino bağlantısı, ayarlar, donanım demosu |
+| Arda Tezcan | Hasta ve hemşire kayıtları | SQLite ve SQL belgesi, giriş ve kişi ekranları, depo ve son paket kontrolü |
+| Oğuz Kaan Kutal | Yatak atamaları, uyarı ve müdahale süresi | Canlı takip, genel bakış, yatak ve geçmiş ekranları, ekran görüntüleri |
+
+Her üye kendi bölümünün UML ve README bilgilerini güncellesin, kendi hesabından düzenli commit atsın ve sunumda kendi bölümünü anlatsın. Arayüz prototipinin kaynağını beyan edin. Üretilen arayüz kodu bireysel OOP katkısı sayılmaz.
+
+## Çalışma takvimi
+
+- 15 Aralık — Sensör modelini ve ieüLearn kapanış saatini doğrulayın. Görevleri kesinleştirin.
+- 16–17 Aralık — Her üye kendi OOP bölümünü bağımsız yazsın. Örnek verilerle ekranları değerlendirin.
+- 18 Aralık — Windows'ta ekran, veritabanı ve Arduino bağlantısını birlikte deneyin.
+- 19 Aralık — Bağlantı kesilmesi, tekrar eden uyarı, yanlış giriş, CRUD ve uygulamayı yeniden açma testleri yapın. Sunum provası yapın.
+- 20 Aralık — Son kodu başka bilgisayarda deneyin. Yükleme günü son commit'ten sonra katkı kanıtını alın. Learn daha erken kapanıyorsa takvimi öne çekin.
+
+## Demo kontrolü
+
+1. Bir yatak için HC-SR04 ultrasonik mesafe sensörünün önünde bir nesneyle hastayı temsil edin. Maket gerekmiyor. Diğer beş yatak simüle edilebilir.
+2. Nesneyi çekin. LED, buzzer, bilgisayar sesi, doğru yatak kartı ve oda bilgisi birlikte kontrol edilsin.
+3. Nesneyi geri koyun. Hemşire onayından önce alarm sürmeli. Tek olay için mükerrer kayıt olmamalı.
+4. Müdahale edildi düğmesine basın. Işık ve seslerin kapanmasını, zaman ve sürenin tek kayda yazılmasını kontrol edin.
+5. Uygulamayı kart olmadan başlatın. Simülasyon ekranda açıkça belirtilmeli. Sensör arızası normal izleme gibi görünmemeli.
+
+## Sunum provası
+
+- Mert — Gerçek sensör ile simülasyonu nasıl ayırıyorsunuz? USB kesildiğinde ekranda ne görünüyor?
+- Arda — Bir hastayı güncelledikten sonra değişikliğin kalıcı olduğunu nasıl gösterirsiniz?
+- Oğuz — Hasta geri döndüğünde alarmın neden açık kaldığını ve müdahale süresinin nasıl takip edildiğini gösterir misin?
+
+## Yapay zekâ beyanı için taslak
+
+OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek ekran içerikleri, uyarı sesi, iş bölümü ve test planı hazırlandı. Kullanılan gerçek dosyaları ve sonradan alınan destekleri teslim öncesinde ekleyin. Önceki README taslağındaki Claude beyanını koruyun. Arduino için yapay zekâ kullanımına ilişkin açık bir hüküm bulunmadığından ders sorumlusuyla netleştirin.
+
+## Arayüzü deneme
+
+MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Python sürümü aynı yerel dosyayı PySide6 Qt WebEngine penceresinde gösterir. Her ikisi de aynı örnek verileri kullanır. Gerçek bağlantı ve kimlik denetimi yoktur.
+
+Tüm servis görünümü başlangıçta açıktır. Hastalarım, canlı takipte Selin Y. adına atanmış üç hastayı gösterir. Kat planında diğer yataklar soluk görünür. Bir yatağa tıklayarak bilgi penceresini açabilirsiniz. Sağ üstteki düğmeyle tema değişir. 201/A yatağında alarmı deneyin ve Müdahale edildi ile kapatın.
