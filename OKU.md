@@ -1,5 +1,7 @@
 # MediSense | MBP 207 · S3 G11
 
+> **Kendi görevlerin için [GOREVLER.md](GOREVLER.md) dosyasına bak.** Ayrıntılar ve açık kararlar PLAN.md'de.
+>
 > **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
 
 PySide6 penceresi arayüz denemesidir. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması ve kalıcı kayıt yoktur.

@@ -161,6 +161,31 @@ td button{padding:5px 10px;font-size:13px}
 .new td{animation:hl 2.4s ease-out}
 @keyframes hl{from{background:var(--scrub-soft)}}
 
+/* Müdahale sonucu */
+.why{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.why label{display:block;cursor:pointer}
+.why input{position:absolute;opacity:0;pointer-events:none}
+.why span{display:block;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sheet2);font-size:14px;font-weight:600;line-height:1.3}
+.why span small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}
+.why input:checked+span{border-color:var(--scrub);background:var(--scrub-soft);color:var(--scrub)}
+.why input:focus-visible+span{outline:2px solid var(--scrub);outline-offset:2px}
+.why .risk input:checked+span{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+.fall{border:1px solid var(--red);background:color-mix(in srgb,var(--red-soft) 50%,var(--sheet));border-radius:12px;padding:4px 14px 12px;margin-top:10px}
+.fall[hidden]{display:none}
+.fall .check{border:0;padding:8px 0 0}
+label.field textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--sheet2);font:inherit;font-weight:400;resize:vertical;min-height:62px}
+.outcome{font-size:13.5px;font-weight:600;white-space:normal;line-height:1.3}
+.outcome small{display:block;color:var(--muted);font-weight:500;font-size:12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outcome.risk{color:var(--red)}
+.log td .later{color:var(--amber);background:var(--amber-soft,var(--sheet2));border-color:transparent}
+.reasons{display:grid;gap:9px;padding:6px 0 12px}
+.reasons div{display:grid;grid-template-columns:minmax(120px,190px) 1fr 28px;align-items:center;gap:12px;font-size:14px}
+.reasons i{display:block;height:8px;border-radius:4px;background:var(--scrub)}
+.reasons .risk{color:var(--red);font-weight:650}.reasons .risk i{background:var(--red)}
+.reasons b{text-align:right;font-variant-numeric:tabular-nums}
+.overview-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1060px){.overview-grid{grid-template-columns:minmax(0,1fr)}}
+
 /* Settings */
 .settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .panel{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:20px}
@@ -355,6 +380,9 @@ body.calm *,body.calm *::before,body.calm *::after{animation:none!important;tran
  .log td:nth-child(4):before{content:'Müdahale'}
  .log td:nth-child(7):before{content:'Hemşire'}
  .log td:nth-child(7){grid-area:2/3}
+ .log td:nth-child(8){grid-column:1/-1}
+ .log .outcome small{max-width:none;white-space:normal}
+ .log td:nth-child(8):before{content:'Sonuç';display:block;font-size:12px;color:var(--muted)}
 }
 @media(max-width:620px){
  .alarm{grid-template-columns:auto 1fr}
@@ -501,13 +529,24 @@ const tables={
   3:[["Hemşire","Dahili","Vardiya"],[["Selin Y.","152","Gündüz"],["Emre D.","153","Gündüz"]]],
   4:[["Oda / Yatak","Hasta","Hemşire"],beds.map(b=>[b.room+' / '+b.bed,b.patient||'—',b.nurse||'—'])]
 }
+// Müdahaleden sonra hemşirenin seçtiği sonuç. Gerçek uygulamada uyari tablosuna yazılır (PLAN.md 4c).
+const outcomes={
+  tuvalet:{name:'Tuvalete gitmek istedi'},
+  su:{name:'Su içmek / eşya almak',hint:'Bardak, telefon, gözlük'},
+  yuruyus:{name:'Yürümek / hareket',hint:'Hareket etmek istedi'},
+  huzursuz:{name:'Huzursuz / kafa karışıklığı',hint:'Ajitasyon, oryantasyon'},
+  dusme:{name:'Düştü',hint:'Yere düştü ya da kaydı',risk:true},
+  yanlis:{name:'Yanlış alarm',hint:'Hasta yataktaydı'},
+  diger:{name:'Diğer',hint:'Nota yazın'}
+}
+const injuries={yok:'Yaralanma yok',hafif:'Hafif yaralanma',ciddi:'Ciddi yaralanma'}
 const history=[
-  {key:'202B',start:'10:24:11',end:'10:24:45',sec:34,nurse:'Emre D.'},
-  {key:'201A',start:'09:41:02',end:'09:41:13',sec:11,nurse:'Selin Y.'},
-  {key:'201B',start:'09:05:01',end:'09:05:49',sec:48,nurse:'Selin Y.'},
-  {key:'202A',start:'08:52:30',end:'08:52:38',sec:8,nurse:'Emre D.'},
-  {key:'203B',start:'08:18:19',end:'08:18:46',sec:27,nurse:'Selin Y.'},
-  {key:'203B',start:'07:40:05',end:'07:40:18',sec:13,nurse:'Selin Y.'}
+  {key:'202B',start:'10:24:11',end:'10:24:45',sec:34,nurse:'Emre D.',outcome:{type:'su'}},
+  {key:'201A',start:'09:41:02',end:'09:41:13',sec:11,nurse:'Selin Y.',outcome:{type:'tuvalet'}},
+  {key:'201B',start:'09:05:01',end:'09:05:49',sec:48,nurse:'Selin Y.',outcome:{type:'dusme',injury:'hafif',doctor:true,note:'Dizinde sıyrık, pansuman yapıldı.'}},
+  {key:'202A',start:'08:52:30',end:'08:52:38',sec:8,nurse:'Emre D.',outcome:{type:'yanlis',note:'Yatakta dönmüş.'}},
+  {key:'203B',start:'08:18:19',end:'08:18:46',sec:27,nurse:'Selin Y.',outcome:{type:'huzursuz'}},
+  {key:'203B',start:'07:40:05',end:'07:40:18',sec:13,nurse:'Selin Y.',outcome:{type:'tuvalet'}}
 ]
 const S={page:1,mine:false,plan:false,sound:true,fast:15,crit:45,alarms:{},fresh:null}
 
@@ -687,7 +726,16 @@ function overview(){
     +'<div class="legend">'+['fast','late','crit'].map(l=>'<span>'+badge(l)+' <b>'+c[l]+'</b></span>').join('')+'</div></div>'
     +'<div class="stat"><div class="label">Ortalama müdahale süresi</div><div class="num">'+avg+'<small>sn</small></div><div class="note">Hedef: '+S.fast+' sn</div></div>'
     +'<div class="stat"><div class="label">Açık uyarı</div><div class="num">'+open+'</div><div class="note">'+(open?'Canlı takipte bekliyor':'Tüm yataklar izleniyor')+'</div></div></div>'
-    +historyTable(5)
+    +'<div class="overview-grid">'+historyTable(5)+reasonsCard()+'</div>'
+}
+function reasonsCard(){
+  const n={},missing=history.filter(h=>!h.outcome).length
+  history.forEach(h=>{if(h.outcome)n[h.outcome.type]=(n[h.outcome.type]||0)+1})
+  const max=Math.max(1,...Object.values(n))
+  const rows=Object.keys(outcomes).filter(t=>n[t]).sort((a,b)=>n[b]-n[a]).map(t=>
+    '<div class="'+(outcomes[t].risk?'risk':'')+'"><span>'+outcomes[t].name+'</span><i style="width:'+Math.round(n[t]/max*100)+'%"></i><b>'+n[t]+'</b></div>').join('')
+  return '<div class="card"><div class="card-head"><h2>Yataktan kalkma nedenleri</h2></div><div class="reasons">'+(rows||'<p class="note">Henüz sonuç girilmedi.</p>')+'</div>'
+    +(missing?'<p class="note" style="margin:0 0 10px">'+missing+' müdahalenin sonucu girilmedi. <button class="btn-quiet" onclick="go(5)">Geçmişte tamamla</button></p>':'')+'</div>'
 }
 
 function historyTable(limit){
@@ -696,13 +744,13 @@ function historyTable(limit){
     const b=byKey(h.key),lv=level(h.sec),d=h.sec-S.fast
     const note=d===0?'Tam hedefte':Math.abs(d)+' sn '+(d>0?'geç':'erken')
     return '<tr class="'+(h===S.fresh?'new':'')+'"><td>'+label(b)+'</td><td>'+b.patient+'</td><td>'+h.start+'</td><td>'+h.end+'</td>'+
-      '<td><div class="duration"><b>'+h.sec+' sn</b><small>'+note+'</small></div></td><td>'+badge(lv)+'</td><td>'+h.nurse+'</td></tr>'
+      '<td><div class="duration"><b>'+h.sec+' sn</b><small>'+note+'</small></div></td><td>'+badge(lv)+'</td><td>'+h.nurse+'</td><td>'+outcomeCell(h)+'</td></tr>'
   })
   if(!limit)for(const k in S.alarms){
     const b=byKey(k)
-    rows.unshift('<tr class="pending"><td>'+label(b)+'</td><td>'+b.patient+'</td><td>'+S.alarms[k].at+'</td><td>Bekliyor</td><td>'+timer(k)+'</td><td><span class="level" data-lv="crit">Açık uyarı</span></td><td>—</td></tr>')
+    rows.unshift('<tr class="pending"><td>'+label(b)+'</td><td>'+b.patient+'</td><td>'+S.alarms[k].at+'</td><td>Bekliyor</td><td>'+timer(k)+'</td><td><span class="level" data-lv="crit">Açık uyarı</span></td><td>—</td><td>—</td></tr>')
   }
-  return '<div class="card log"><div class="card-head"><h2>'+(limit?'Son müdahaleler':'Tüm uyarılar')+'</h2>'+(limit?'<button class="btn-quiet" onclick="go(5)">Tümünü gör</button>':'')+'</div><table><tr><th>Yatak</th><th>Hasta</th><th>Uyarı</th><th>Müdahale</th><th>Süre</th><th>Durum</th><th>Hemşire</th></tr>'+rows.join('')+'</table></div>'
+  return '<div class="card log"><div class="card-head"><h2>'+(limit?'Son müdahaleler':'Tüm uyarılar')+'</h2>'+(limit?'<button class="btn-quiet" onclick="go(5)">Tümünü gör</button>':'')+'</div><table><tr><th>Yatak</th><th>Hasta</th><th>Uyarı</th><th>Müdahale</th><th>Süre</th><th>Durum</th><th>Hemşire</th><th>Sonuç</th></tr>'+rows.join('')+'</table></div>'
 }
 function list(i){
   const [f,rows]=tables[i]
@@ -890,13 +938,48 @@ function demo(){
 function resolve(k){
   const a=S.alarms[k];if(!a)return
   const s=elapsed(k),b=byKey(k),lv=level(s)
-  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:ME}
+  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:ME,outcome:null}
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
   delete S.alarms[k]
   if(!Object.keys(S.alarms).length){reminderBus?.disconnect();tone.pause();tone.currentTime=0;cue("done")}
   if(dlg.open)dlg.close()
   toast(label(b)+' için müdahale kaydedildi, '+s+' sn',lv)
+  render()
+  askOutcome(h)  // Süre butona basıldığı an kaydedildi. Form süreyi etkilemez.
+}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
+function outcomeCell(h){
+  const o=h.outcome
+  if(!o)return '<button class="later" onclick="askOutcome(history['+history.indexOf(h)+'])">Sonuç gir</button>'
+  const t=outcomes[o.type],extra=o.type==='dusme'?[injuries[o.injury],o.doctor?'hekime bildirildi':''].filter(Boolean).join(', '):''
+  const sub=[extra,o.note?esc(o.note):''].filter(Boolean).join(' · ')
+  return '<div class="outcome '+(t.risk?'risk':'')+'" title="'+esc(sub)+'">'+t.name+(sub?'<small>'+sub+'</small>':'')+'</div>'
+}
+function askOutcome(h){
+  const b=byKey(h.key),o=h.outcome||{}
+  dlg.innerHTML='<h2>'+label(b)+' · Ne oldu?</h2><p class="note" style="margin:4px 0 0">'+b.patient+' · uyarı '+h.start+' · müdahale '+h.sec+' sn</p>'
+    +'<form id="whyForm" onchange="whyChanged()" onsubmit="event.preventDefault();saveOutcome('+history.indexOf(h)+')">'
+    +'<div class="why" role="radiogroup" aria-label="Yataktan kalkma nedeni">'+Object.entries(outcomes).map(([v,t])=>
+      '<label class="'+(t.risk?'risk':'')+'"><input type="radio" name="why" value="'+v+'" '+(o.type===v?'checked':'')+'><span>'+t.name+(t.hint?'<small>'+t.hint+'</small>':'')+'</span></label>').join('')+'</div>'
+    +'<div class="fall" '+(o.type==='dusme'?'':'hidden')+'><label class="field">Yaralanma<select name="injury">'+Object.entries(injuries).map(([v,t])=>'<option value="'+v+'" '+(o.injury===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
+    +'<label class="check"><input type="checkbox" name="doctor" '+(o.doctor?'checked':'')+'><span>Hekime bildirildi<small>Düşme olayı nöbetçi hekime iletildi.</small></span></label></div>'
+    +'<label class="field">Not <span class="note" style="font-weight:500">(isteğe bağlı)</span><textarea name="note" maxlength="200" placeholder="Ör. Lavaboya giderken desteklendi">'+esc(o.note||'')+'</textarea></label>'
+    +'<div class="actions"><button type="button" onclick="dlg.close()">Sonra gir</button><button class="btn-main" id="whySave" '+(o.type?'':'disabled')+'>Kaydet</button></div></form>'
+  dlg.showModal()
+}
+function whyChanged(){
+  const f=$('#whyForm'),t=f.why.value
+  f.querySelector('.fall').hidden=t!=='dusme'
+  $('#whySave').disabled=!t
+}
+function saveOutcome(i){
+  const f=$('#whyForm'),h=history[i],type=f.why.value
+  if(!h||!type)return
+  h.outcome={type,note:f.note.value.trim()}
+  if(type==='dusme')Object.assign(h.outcome,{injury:f.injury.value,doctor:f.doctor.checked})
+  dlg.close()
+  toast(label(byKey(h.key))+' · '+outcomes[type].name+' kaydedildi',level(h.sec))
   render()
 }
 let toastT
