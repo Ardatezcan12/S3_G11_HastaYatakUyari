@@ -13,7 +13,7 @@ Kurulum, çalıştırma ve demo girişleri için [README.md](README.md) dosyası
 3. Sensörün önüne 10–15 cm mesafede düz bir nesne koyun. Arka arkaya iki geçerli ölçüm 20 cm veya altında olduğunda yakınlık alarmı başlar. Ekrandaki alarmı **Müdahale edildi** ile kapatın. Yeni denemeden önce nesneyi iki geçerli ölçüm boyunca 20 cm dışına çıkarın.
 4. Bu testte yaklaşma uyarı üretir. Nihai yatak çıkışı akışı ayrıca geliştirilecektir. Diğer yataklar simülasyonda kalır.
 
-Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Eski yakınlık demosunun yankı süresi ve LED bilgisi içeren satırlarını da okuyabilir. Eski demoda donanım uzaklaşınca kendi kendine susar. PySide6 başlatıcısında Python seri bağlantısı henüz yoktur.
+Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Eski yakınlık demosunun yankı süresi ve LED bilgisi içeren satırlarını da okuyabilir. Eski demoda donanım uzaklaşınca kendi kendine susar. PySide6 penceresinde de **Arduino bağla** çalışır: Qt WebEngine Web Serial desteklemediği için port Python köprüsüyle (`Kopru.arduino_bagla`) açılır ve kart otomatik bulunur. Aynı anda tarayıcıda ya da seri monitörde açık bırakmayın; iki program aynı portu okursa veri bozulur.
 
 ## Windows ve PyCharm
 
@@ -59,6 +59,6 @@ OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek e
 
 ## Arayüzü deneme
 
-MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Tarayıcıda Python köprüsü olmadığı için sayfa yerleşik örnek verilerle çalışır ve hiçbir şey kaydetmez. Python sürümü aynı dosyayı PySide6 Qt WebEngine penceresinde gösterir. Veriler QWebChannel köprüsüyle (`medisense/kopru.py`) veritabanından gelir. Tarayıcıda isteğe bağlı seri bağlantı bulunur.
+MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Tarayıcıda Python köprüsü olmadığı için sayfa yerleşik örnek verilerle çalışır ve hiçbir şey kaydetmez. Python sürümü aynı dosyayı PySide6 Qt WebEngine penceresinde gösterir. Veriler QWebChannel köprüsüyle (`medisense/kopru.py`) veritabanından gelir. Arduino bağlantısı tarayıcıda Web Serial ile, Qt penceresinde Python köprüsüyle kurulur.
 
 Tüm servis görünümü başlangıçta açıktır. Hastalarım, canlı takipte giriş yapan hemşirenin sorumlu olduğu yatakları gösterir: `selin` ile dört yatak (203/A boş), `emre` ile iki yatak. Tarayıcıda açılan sayfada Selin Y. görünür. Kat planında diğer yataklar soluk görünür. Bir yatağa tıklayarak bilgi penceresini açabilirsiniz. Sağ üstteki düğmeyle tema değişir. 201/A yatağında alarmı deneyin ve Müdahale edildi ile kapatın.

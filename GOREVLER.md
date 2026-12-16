@@ -37,7 +37,8 @@ Dosya: `medisense/sensor.py`
 - [x] `SimuleSensor`: diğer 5 yatak için elle tetiklenen ölçüm (madde 8)
 - [x] Geçersiz okuma (`D,-1`, 2–400 cm dışı) `gecerli=False` olarak işaretleniyor. ARIZA kararını takip katmanı verir (madde 5).
 - [x] `tests/test_sensor.py` (27 test, kart gerekmez) ve kartla deneme betiği `arduino/sensor_dene.py`
-- [ ] Sensörü uygulamaya bağlamak: `Kopru`'ya Python'dan arayüze sinyal gerekiyor (Arda ile), hasta kalktı kararı `TakipYoneticisi`'nde (Oğuz)
+- [x] Sensörü uygulamaya bağlamak: `Kopru.arduino_bagla` / `arduino_kes` / `arduino_alarm` ve `arduino_olcum` sinyali. Qt penceresinde **Arduino bağla** artık çalışıyor. Testler `tests/test_kopru.py` içinde.
+- [ ] Hasta kalktı kararı şimdilik arayüzde (`usbSample`); `TakipYoneticisi`'ne taşınacak (Oğuz)
 - [ ] Eşik mesafesi, art arda ölçüm sayısı (N) ve ölçüm aralığı deneyle belirlensin (madde 4)
 - [ ] Kart takılı değilken üst çubukta "Simülasyon" yazsın
 - [ ] Ayarlar ekranı

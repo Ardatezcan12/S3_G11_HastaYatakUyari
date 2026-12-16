@@ -161,7 +161,7 @@ HC-SR04 yankı gelmezse zaman aşımında 0 ya da çok büyük değer döndürü
 
 ## 6. Arduino ↔ PC seri protokolü — Öneri (Mert)
 
-[Kart yazılımı ve test adımları](arduino/README.md) bu öneriyi uygular. Python bağlantısı henüz yok.
+[Kart yazılımı ve test adımları](arduino/README.md) bu öneriyi uygular. Uygulama kartı Python'dan bağlar: `Kopru.arduino_bagla` portu açar, ölçümler `arduino_olcum` sinyaliyle arayüze gider, `arduino_alarm` A1/A0 gönderir.
 
 - Baud: 9600, satır sonu `\n`, düz metin.
 - Arduino → PC:
