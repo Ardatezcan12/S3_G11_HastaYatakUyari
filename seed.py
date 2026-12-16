@@ -1,6 +1,6 @@
 """Veritabanını sıfırlayıp sahte örnek verilerle doldurur.
 
-Çalıştırma (proje kökünde):  py -3.14 seed.py
+Çalıştırma (proje kökünde):  py seed.py   (Python 3.12, 3.13 ya da 3.14)
 
 Veritabanı dosyası varsayilan_db_yolu() ile bulunur:
 %LOCALAPPDATA%\\MediSense\\hastane.db ya da MEDISENSE_DB ortam değişkeni.
