@@ -1,0 +1,2 @@
+# Windows toplu iş dosyaları CRLF satır sonuyla kalmalı (cmd, LF ile goto etiketlerini kaçırabilir).
+*.bat text eol=crlf

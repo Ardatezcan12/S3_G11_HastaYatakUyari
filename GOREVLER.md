@@ -59,7 +59,7 @@ Dosyalar: `medisense/kayit.py`, `sql/sema.sql`
 - [x] SQL belgesi: şema + örnek veri. `docs/SQL_belgesi.md`, şema `sql/sema.sql`, örnek veri `sql/ornek_veri.sql` (aynısı `seed.py` ile).
 - [ ] Depo düzeni: `.gitignore` hazır, `medisense/`, `sql/`, `tests/` açıldı. Klasör yapısının geri kalanı (madde 11) kaldı.
 - [ ] Son paket kontrolü (madde 12)
-- [ ] Kendi bölümünün UML'i ve README'si
+- [x] Kendi bölümünün UML'i ve README'si (`docs/uml/kayit_ve_kopru.md`, `README.md`)
 - [ ] Sunum sorusu: "Bir hastayı güncelledikten sonra değişikliğin kalıcı olduğunu nasıl gösterirsin?" (yardımcı: `tests/test_kayit.py` içindeki `test_guncelleme_kalici`)
 
 ---

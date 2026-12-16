@@ -132,6 +132,11 @@ Müdahale süresi ayrı bir sütunda tutulmaz. Sorgu sırasında iki zamanın fa
   CREATE UNIQUE INDEX ix_uyari_yatakta_tek_bekleyen ON uyari (yatak_id) WHERE durum = 'bekliyor';
   ```
 
+**`Hasta` ve `Hemsire` nesnelerinde:**
+
+- Kurallar önce nesnede denetlenir. `Kisi.dogrula()` ad soyadın boş olmadığına bakar; `Hemsire` ayrıca kullanıcı adının boş olmadığına, `Hasta` risk seviyesinin `dusuk`, `orta` ya da `yuksek` olduğuna bakar.
+- `dogrula()` nesne oluşturulurken ve `Veritabani` kaydı yazmadan hemen önce (`hasta_ekle`, `hasta_guncelle`, `hemsire_ekle`, `hemsire_guncelle`) çağrılır. Kurala uymayan kayıt SQL'e hiç gönderilmez. Şemadaki `CHECK` kısıtları ikinci güvencedir. Ayrıntı: [UML belgesi](uml/kayit_ve_kopru.md).
+
 **`Veritabani` sınıfında:**
 
 - Uyarı kaydı olan hasta silinemez, taburcu edilir. Geçmiş kayıtlar böylece korunur. Silmeyi yabancı anahtar engeller; `hasta_sil` bu hatayı anlaşılır bir mesaja çevirir.
