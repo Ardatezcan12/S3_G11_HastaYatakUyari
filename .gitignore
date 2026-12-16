@@ -1,0 +1,11 @@
+# Sanal ortam ve IDE
+.venv/
+.idea/
+
+# Python önbelleği
+__pycache__/
+*.pyc
+
+# Veritabanı (asıl dosya OneDrive dışında, %LOCALAPPDATA%\MediSense\ içinde tutulur)
+*.db
+*.db-journal
