@@ -401,5 +401,64 @@ class KopruArduinoTestleri(unittest.TestCase):
         self.assertEqual(cevap(self.kopru.arduino_alarm(True))["mesaj"], ARDUINO_BAGLI_DEGIL)
 
 
+class SahteKanal:
+    """OrtakUyariKanali yerine geçer: gönderilenleri saklar, internete çıkmaz."""
+
+    def __init__(self):
+        self.gonderilenler = []
+        self.olay_geldi = None
+        self.durum_degisti = None
+        self.bagli = False
+
+    def gonder(self, tur, yatak, kim=""):
+        if tur not in ("ac", "kapat"):
+            raise ValueError("Bilinmeyen uyarı türü.")
+        self.gonderilenler.append((tur, yatak, kim))
+        return True
+
+
+@unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
+class KopruOrtakKanalTestleri(unittest.TestCase):
+    """Uyarıların ekipteki diğer bilgisayarlara iletilmesi (sahte kanalla)."""
+
+    def setUp(self):
+        self.klasor = tempfile.TemporaryDirectory()
+        self.db = Veritabani(Path(self.klasor.name) / "test.db")
+        self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "demo1234")
+        self.kanal = SahteKanal()
+        self.kopru = Kopru(self.db, kanal=self.kanal)
+
+    def tearDown(self):
+        self.klasor.cleanup()
+
+    def test_paylasilan_uyari_kanala_gider_ve_hemsire_adini_tasir(self):
+        self.kopru.giris("selin", "demo1234")
+        self.assertEqual(cevap(self.kopru.uyari_paylas("ac", "201A")), {"ok": True, "veri": True})
+        self.kopru.uyari_paylas("kapat", "201A")
+        self.assertEqual(self.kanal.gonderilenler,
+                         [("ac", "201A", "Selin Y."), ("kapat", "201A", "Selin Y.")])
+
+    def test_giris_yokken_de_paylasilir(self):
+        self.assertTrue(cevap(self.kopru.uyari_paylas("ac", "201A"))["ok"])
+        self.assertEqual(self.kanal.gonderilenler, [("ac", "201A", "")])
+
+    def test_gecersiz_tur_hata(self):
+        self.assertFalse(cevap(self.kopru.uyari_paylas("sil", "201A"))["ok"])
+
+    def test_kanal_yoksa_bir_sey_gonderilmez(self):
+        kopru = Kopru(self.db)
+        self.assertEqual(cevap(kopru.uyari_paylas("ac", "201A")), {"ok": True, "veri": False})
+
+    def test_gelen_olay_sinyalle_arayuze_gider(self):
+        gelenler, durumlar = [], []
+        self.kopru.uzak_uyari.connect(gelenler.append)
+        self.kopru.kanal_durumu.connect(durumlar.append)
+        self.kanal.olay_geldi({"tur": "ac", "yatak": "201B", "kim": "Emre D."})
+        self.kanal.durum_degisti(True)
+        self.assertTrue(bekle(lambda: gelenler and durumlar))
+        self.assertEqual(json.loads(gelenler[0]), {"tur": "ac", "yatak": "201B", "kim": "Emre D."})
+        self.assertEqual(durumlar, [True])
+
+
 if __name__ == "__main__":
     unittest.main()
