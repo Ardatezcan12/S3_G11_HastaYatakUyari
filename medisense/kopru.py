@@ -8,16 +8,29 @@ Arayüz Qt WebEngine içinde çalışır ve bu sınıfın metotlarını QWebChan
 
 Bu sınıf SQL yazmaz; bütün kayıt işlemlerini Veritabani sınıfına yaptırır.
 Veritabani'nın Türkçe ValueError mesajları olduğu gibi arayüze iletilir.
+
+Arduino da buradan bağlanır: Qt WebEngine tarayıcıdaki Web Serial'ı desteklemediği için
+seri port Python'da (medisense/sensor.py) açılır ve ölçümler arduino_olcum sinyaliyle
+arayüze gönderilir. Alarm kararını yine arayüz verir; köprü yalnızca ölçüm taşır ve
+LED/buzzer komutunu karta iletir.
 """
 import json
 from dataclasses import asdict
 
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Signal, Slot
 
 from medisense.kayit import Hasta, Hemsire
+from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
 GIRIS_GEREKLI = "Bu işlem için önce giriş yapın."
+ARDUINO_BULUNAMADI = "Arduino bulunamadı. USB kablosunu kontrol edin."
+ARDUINO_ACILAMADI = "Port açılamadı. Seri monitörü kapatıp tekrar deneyin."
+ARDUINO_BAGLI_DEGIL = "Arduino bağlı değil."
+ARDUINO_KOMUT_HATASI = "Arduino komutu gönderilemedi."
+
+# Kartın takılı olduğu yatak. Arayüz bu yatağı "201A" anahtarıyla tanır.
+ARDUINO_YATAGI = "201A"
 
 
 def _bos_mu(deger):
@@ -30,12 +43,21 @@ class Kopru(QObject):
 
     Giriş yapan hemşire nesnede tutulur (oturum). Kayıt ekleme, düzenleme,
     silme ve müdahale işlemleri yalnızca giriş yapılmışsa çalışır.
+
+    seri_ac parametresi testlerde sahte seri port vermek içindir (SeriBaglanti'ya iletilir).
     """
 
-    def __init__(self, veritabani, parent=None):
+    # Karttan gelen her ölçümde yayınlanır: mesafe cm, geçersiz ölçümde -1.
+    # Okuma thread'inden yayınlanır; Qt bunu arayüze ana thread üzerinden iletir.
+    arduino_olcum = Signal(float)
+
+    def __init__(self, veritabani, parent=None, seri_ac=None):
         super().__init__(parent)
         self.db = veritabani
         self.aktif_hemsire = None  # giriş yapınca Hemsire nesnesi olur
+        self._seri_ac = seri_ac
+        self._sensor = None  # Arduino bağlıyken ArduinoSensor
+        self._cikis = None   # Arduino bağlıyken ArduinoCikis
 
     # ------------------------------------------------------------------
     # Yardımcılar
@@ -265,4 +287,65 @@ class Kopru(QObject):
             return self._hatali(GIRIS_GEREKLI)
         if not self.db.mudahale_edildi(uyari_id, self.aktif_hemsire.id):
             return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
+        return self._basarili()
+
+    # ------------------------------------------------------------------
+    # Arduino (201/A yatağındaki HC-SR04, kırmızı LED ve buzzer)
+    # ------------------------------------------------------------------
+
+    def _olcum_ilet(self, olcum):
+        self.arduino_olcum.emit(olcum.mesafe_cm if olcum.gecerli else -1.0)
+
+    @Slot(str, result=str)
+    def arduino_bagla(self, port=""):
+        """Seri portu açar ve ölçümleri okumaya başlar. Port boşsa kart otomatik aranır.
+
+        Giriş gerekmez: sensör, oturum açık olmasa da çalışmalı.
+        Başarılıysa veri {"port": "/dev/..."} olur.
+        """
+        if self._sensor is not None:
+            return self._basarili({"port": self._sensor.baglanti.port})
+        if _bos_mu(port):
+            try:
+                port = arduino_portu_bul()
+            except ImportError:  # pyserial kurulu değil
+                port = None
+            if port is None:
+                return self._hatali(ARDUINO_BULUNAMADI)
+        baglanti = SeriBaglanti(port, seri_ac=self._seri_ac)
+        try:
+            baglanti.ac()
+        except Exception:  # port meşgul, izin yok ya da kart çekildi
+            return self._hatali(ARDUINO_ACILAMADI)
+
+        self._cikis = ArduinoCikis(baglanti, ARDUINO_YATAGI)
+        self._sensor = ArduinoSensor(ARDUINO_YATAGI, baglanti)
+        self._sensor.olcum_geldi = self._olcum_ilet
+        # Kart her bağlantıda sıfırlanır; açık alarm varsa yeniden gönderilir.
+        self._sensor.kart_hazir = self._cikis.durumu_yeniden_gonder
+        self._sensor.baslat()
+        return self._basarili({"port": port})
+
+    @Slot(result=str)
+    def arduino_kes(self):
+        """Alarmı karta kapattırır ve portu bırakır. Bağlı değilse bir şey yapmaz."""
+        sensor, cikis = self._sensor, self._cikis
+        self._sensor = self._cikis = None
+        if cikis is not None:
+            cikis.alarm_kapat(ARDUINO_YATAGI)
+        if sensor is not None:
+            sensor.kapat()
+        return self._basarili()
+
+    @Slot(bool, result=str)
+    def arduino_alarm(self, acik):
+        """Karttaki kırmızı LED ve buzzer'ı açar (True) ya da kapatır (False)."""
+        if self._cikis is None:
+            return self._hatali(ARDUINO_BAGLI_DEGIL)
+        if acik:
+            gonderildi = self._cikis.alarm_ac(ARDUINO_YATAGI)
+        else:
+            gonderildi = self._cikis.alarm_kapat(ARDUINO_YATAGI)
+        if not gonderildi:
+            return self._hatali(ARDUINO_KOMUT_HATASI)
         return self._basarili()

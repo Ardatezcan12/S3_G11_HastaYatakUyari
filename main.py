@@ -37,5 +37,7 @@ def pencere_olustur(veritabani):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     pencere = pencere_olustur(Veritabani())
+    # Pencere kapanınca Arduino'nun alarmı kapatılır ve seri port bırakılır.
+    app.aboutToQuit.connect(pencere.kopru.arduino_kes)
     pencere.show()
     sys.exit(app.exec())
