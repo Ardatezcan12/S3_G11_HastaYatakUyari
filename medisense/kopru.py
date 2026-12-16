@@ -192,8 +192,46 @@ class Kopru(QObject):
         return self._basarili()
 
     # ------------------------------------------------------------------
-    # Uyarılar (Oğuz'un takip bölümü için hazır; arayüze henüz bağlı değil)
+    # Uyarılar
+    # Arayüzde alarm açılınca (raise), "Müdahale edildi"ye basılınca (resolve)
+    # ve "Ne oldu?" formu kaydedilince (saveOutcome) bu metotlar çağrılır.
     # ------------------------------------------------------------------
+
+    @Slot(str, str, result=str)
+    def yatak_icin_uyari_olustur(self, oda_no, yatak_no):
+        """Oda ve yatak numarasıyla uyarı açar (sensör alarmı "201A" gibi anahtar kullanır).
+
+        Giriş gerekmez: hasta yataktan kalktığında oturum açık olmasa da kayıt tutulmalı.
+        Yatak boşsa ya da yoksa veri None olur, kayıt açılmaz. Yatakta zaten
+        bekleyen uyarı varsa yenisi açılmaz, onun id'si döner.
+        """
+        yatak = self.db.yatak_bul(oda_no, yatak_no)
+        if yatak is None:
+            return self._basarili(None)
+        return self._basarili(self.db.uyari_olustur(yatak["id"]))
+
+    @Slot(int, str, result=str)
+    def sonuc_kaydet(self, uyari_id, bilgi_json):
+        """Müdahale sonrası "Ne oldu?" formunu kaydeder.
+
+        Beklenen alanlar: sonuc, yaralanma, hekime_bildirildi, not_metni.
+        """
+        if not self._giris_yapildi_mi():
+            return self._hatali(GIRIS_GEREKLI)
+        try:
+            bilgi = json.loads(bilgi_json)
+            kaydedildi = self.db.sonuc_kaydet(
+                uyari_id,
+                bilgi.get("sonuc"),
+                yaralanma=bilgi.get("yaralanma") or None,
+                hekime_bildirildi=bool(bilgi.get("hekime_bildirildi")),
+                not_metni=bilgi.get("not_metni") or None,
+            )
+        except (ValueError, TypeError) as hata:
+            return self._hatali(str(hata))
+        if not kaydedildi:
+            return self._hatali("Uyarı bulunamadı ya da henüz müdahale edilmemiş.")
+        return self._basarili()
 
     @Slot(result=str)
     def aktif_hemsire_id(self):

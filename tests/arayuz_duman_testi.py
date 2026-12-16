@@ -387,6 +387,106 @@ def adim4_kontrolleri(d, db, pencere):
     d.kontrol("Veritabanında kapatılan uyarı yeniden açılışta gelmiyor", mudahale_edilen_uyari_gelmiyor)
 
 
+def uyari_zinciri_kontrolleri(d, db, pencere):
+    """Sensör alarmı -> veritabanı kaydı -> müdahale -> sonuç -> yeniden açılış.
+
+    Sensör kodu (usbSample) hasta kalkınca raise('201A', true) çağırır; burada aynı
+    çağrı elle yapılır. Kart bağlı olmadığı için alarmCommand Arduino'ya bir şey göndermez.
+    """
+    def yatak_uyarilari(oda, yatak):
+        yatak_id = db.yatak_bul(oda, yatak)["id"]
+        with db._baglan() as b:
+            return b.execute("SELECT * FROM uyari WHERE yatak_id = ? ORDER BY id", (yatak_id,)).fetchall()
+
+    def yeniden_ac_ve_gir():
+        pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open")
+        d.bekle("kayit.yataklar.length > 0")
+
+    def sonuc_formunu_doldur(neden, yaralanma=None, hekim=False, notu=""):
+        kod = ("document.querySelector('#whyForm input[name=why][value=" + neden + "]').checked = true;"
+               " whyChanged(); const f = $('#whyForm');")
+        if yaralanma:
+            kod += " f.injury.value = " + json.dumps(yaralanma) + "; f.doctor.checked = " + json.dumps(hekim) + ";"
+        kod += " f.note.value = " + json.dumps(notu) + "; saveOutcome(history.indexOf(S.fresh)); true"
+        d.js(kod)
+
+    durum = {}
+
+    def sensor_alarmi_kayit_aciyor():
+        onceki = len(yatak_uyarilari("201", "B"))
+        d.js("raise('201B', true); true")
+        uyari_id = d.bekle("S.alarms['201B'] && S.alarms['201B'].uyariId")
+        uyari = db.uyari_getir(uyari_id)
+        assert uyari["durum"] == "bekliyor" and uyari["hasta_ad"] == "Ege K.", dict(uyari)
+        assert len(yatak_uyarilari("201", "B")) == onceki + 1
+        durum["id"] = uyari_id
+
+    def mudahale_veritabanina_yaziliyor():
+        d.js("resolve('201B'); true")
+        assert d.bekle("dlg.open && !!document.getElementById('whyForm')")  # "Ne oldu?" formu
+        d.bekle("true")
+        for _ in range(50):
+            uyari = db.uyari_getir(durum["id"])
+            if uyari["durum"] == "mudahale_edildi":
+                break
+            d.js("true")
+        assert uyari["durum"] == "mudahale_edildi", dict(uyari)
+        assert uyari["hemsire_ad"] == "Selin Y." and uyari["mudahale_zamani"]
+
+    def sonuc_veritabanina_yaziliyor():
+        sonuc_formunu_doldur("dusme", "hafif", True, "Test notu")
+        for _ in range(50):
+            uyari = db.uyari_getir(durum["id"])
+            if uyari["sonuc"]:
+                break
+            d.js("true")
+        assert (uyari["sonuc"], uyari["yaralanma"], uyari["hekime_bildirildi"], uyari["not_metni"]) == \
+            ("dusme", "hafif", 1, "Test notu"), dict(uyari)
+
+    def mudahale_edilen_yeniden_acilista_gelmiyor():
+        yeniden_ac_ve_gir()
+        alarmlar = json.loads(d.js("JSON.stringify(Object.keys(S.alarms))"))
+        assert "201B" not in alarmlar, alarmlar
+        # Bildirilen hata: bekleyen 202B arayüzden kapatılınca bir daha gelmemeli
+        assert alarmlar == ["202B"], alarmlar
+        d.js("resolve('202B'); true")
+        sonuc_formunu_doldur("tuvalet")
+        d.bekle("!dlg.open")
+        for _ in range(50):
+            if not db.bekleyen_uyarilar():
+                break
+            d.js("true")
+        yeniden_ac_ve_gir()
+        d.bekle("true")
+        assert d.js("Object.keys(S.alarms).length") == 0
+        assert db.bekleyen_uyarilar() == []
+
+    def hizli_mudahalede_kayit_kaybolmuyor():
+        # id Python'dan gelmeden "Müdahale edildi"ye basılır ve sonuç kaydedilir (aynı anda)
+        onceki = len(yatak_uyarilari("201", "B"))
+        d.js("raise('201B', true); resolve('201B'); true")
+        sonuc_formunu_doldur("su")
+        for _ in range(50):
+            satirlar = yatak_uyarilari("201", "B")
+            if len(satirlar) == onceki + 1 and satirlar[-1]["sonuc"]:
+                break
+            d.js("true")
+        son = satirlar[-1]
+        assert len(satirlar) == onceki + 1, "kayıt açılmadı ya da iki kez açıldı"
+        assert (son["durum"], son["sonuc"]) == ("mudahale_edildi", "su"), dict(son)
+        assert db.bekleyen_uyarilar() == []
+
+    d.kontrol("Sensör alarmı (raise) veritabanında uyarı açıyor", sensor_alarmi_kayit_aciyor)
+    d.kontrol("Müdahale edildi (resolve) veritabanına yazılıyor, hemşire Selin", mudahale_veritabanina_yaziliyor)
+    d.kontrol("Ne oldu? formu (saveOutcome) veritabanına yazılıyor", sonuc_veritabanina_yaziliyor)
+    d.kontrol("Müdahale edilen uyarı yeniden açılışta gelmiyor (bildirilen hata)", mudahale_edilen_yeniden_acilista_gelmiyor)
+    d.kontrol("Hızlı müdahalede (id gelmeden) kayıt ve sonuç kaybolmuyor", hizli_mudahalede_kayit_kaybolmuyor)
+
+
 def main():
     app = QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as klasor:
@@ -405,6 +505,8 @@ def main():
         adim3_kontrolleri(d, db)
         print("Adım 4: açılışta bekleyen uyarılar")
         adim4_kontrolleri(d, db, pencere)
+        print("Uyarı zinciri: sensör alarmı -> müdahale -> sonuç -> yeniden açılış")
+        uyari_zinciri_kontrolleri(d, db, pencere)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()

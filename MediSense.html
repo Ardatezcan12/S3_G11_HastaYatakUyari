@@ -934,6 +934,7 @@ function raise(k,sensor=false){
   if(S.alarms[k])return
   fx.bus?.disconnect()
   const d=new Date();S.alarms[k]={sensor,start:d.getTime(),at:clock(d)}
+  if(kopru)uyariyiKaydet(k)  // veritabanında uyarı kaydı açılır (köprü)
   if(S.sound){prepareChime();tone.volume=.35;tone.play().catch(()=>{})}
   render()
 }
@@ -945,6 +946,7 @@ function resolve(k){
   const a=S.alarms[k];if(!a)return
   const s=elapsed(k),b=byKey(k),lv=level(s)
   const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:ME,outcome:null}
+  if(kopru)mudahaleyiKaydet(a,h)  // müdahale veritabanına yazılır (köprü)
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
   delete S.alarms[k]
@@ -984,6 +986,7 @@ function saveOutcome(i){
   if(!h||!type)return
   h.outcome={type,note:f.note.value.trim()}
   if(type==='dusme')Object.assign(h.outcome,{injury:f.injury.value,doctor:f.doctor.checked})
+  if(kopru)sonucuKaydet(h)  // sonuç veritabanına yazılır (köprü)
   dlg.close()
   toast(label(byKey(h.key))+' · '+outcomes[type].name+' kaydedildi',level(h.sec))
   render()
@@ -1044,6 +1047,36 @@ function bekleyenUyarilariYukle(veri){
     const d=new Date(u.olusma_zamani)
     Object.assign(S.alarms[k],{start:d.getTime(),at:clock(d),uyariId:u.id})
   }
+}
+// ---- Uyarıların veritabanına yazılması ----
+// raise(), resolve() ve saveOutcome() bu üç fonksiyonu birer satırla çağırır (yalnızca Qt penceresinde).
+// Alarm açılınca veritabanında uyarı kaydı açılır ve dönen id alarma eklenir.
+// Boş yatakta kayıt açılmaz; yatakta zaten bekleyen uyarı varsa onun id'si gelir.
+function uyariyiKaydet(k){
+  const a=S.alarms[k],b=byKey(k)
+  kopru.yatak_icin_uyari_olustur(b.room,b.bed,metin=>{
+    const c=JSON.parse(metin)
+    if(!c.ok||!c.veri)return
+    a.uyariId=c.veri
+    // id gelmeden "Müdahale edildi"ye basıldıysa müdahale şimdi yazılır
+    if(a.gecmis)mudahaleyiKaydet(a,a.gecmis)
+  })
+}
+// "Müdahale edildi": giriş yapan hemşire adına kaydedilir. h, geçmiş listesindeki kayıttır.
+function mudahaleyiKaydet(a,h){
+  a.gecmis=h
+  if(!a.uyariId)return
+  h.uyariId=a.uyariId
+  kopru.mudahale_edildi(a.uyariId,metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)})
+  // "Ne oldu?" formu id gelmeden kaydedildiyse sonucu da şimdi yaz (köprü çağrıları sırayla işlenir)
+  if(h.outcome)sonucuKaydet(h)
+}
+// "Ne oldu?" formu. Müdahale henüz yazılmadıysa mudahaleyiKaydet bunu sonra çağırır.
+function sonucuKaydet(h){
+  if(!h.uyariId)return
+  const o=h.outcome
+  kopru.sonuc_kaydet(h.uyariId,JSON.stringify({sonuc:o.type,yaralanma:o.type==='dusme'?o.injury:null,hekime_bildirildi:!!o.doctor,not_metni:o.note||null}),
+    metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)})
 }
 // Canlı takip ve Yataklar ekranları beds dizisini kullanır; hasta ve hemşire adları veritabanından gelir.
 function yataklariGuncelle(){

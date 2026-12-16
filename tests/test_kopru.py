@@ -206,5 +206,57 @@ class KopruTestleri(unittest.TestCase):
         self.assertEqual(cevap(self.kopru.aktif_hemsire_id())["veri"], self.selin_id)
 
 
+@unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
+class KopruUyariZinciriTestleri(unittest.TestCase):
+    """Sensör alarmı -> müdahale -> sonuç zincirinin köprü tarafı."""
+
+    def setUp(self):
+        self.klasor = tempfile.TemporaryDirectory()
+        self.db = Veritabani(Path(self.klasor.name) / "test.db")
+        self.selin_id = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "demo1234")
+        self.yatak_a = self.db.yatak_ekle("201", "A")
+        self.db.yatak_ekle("203", "A")  # boş yatak
+        self.db.hasta_ekle(Hasta("Deniz A.", yatak_id=self.yatak_a))
+        self.kopru = Kopru(self.db)
+
+    def tearDown(self):
+        self.klasor.cleanup()
+
+    def test_oda_yatak_ile_uyari_acilir_giris_gerekmez(self):
+        uyari_id = cevap(self.kopru.yatak_icin_uyari_olustur("201", "A"))["veri"]
+        self.assertEqual(self.db.uyari_getir(uyari_id)["durum"], "bekliyor")
+        # aynı olay için ikinci kayıt yok
+        self.assertEqual(cevap(self.kopru.yatak_icin_uyari_olustur("201", "A"))["veri"], uyari_id)
+
+    def test_bos_ve_olmayan_yatakta_kayit_acilmaz(self):
+        self.assertIsNone(cevap(self.kopru.yatak_icin_uyari_olustur("203", "A"))["veri"])
+        self.assertIsNone(cevap(self.kopru.yatak_icin_uyari_olustur("999", "Z"))["veri"])
+        self.assertEqual(self.db.bekleyen_uyarilar(), [])
+
+    def test_sonuc_kaydet(self):
+        self.kopru.giris("selin", "demo1234")
+        uyari_id = cevap(self.kopru.yatak_icin_uyari_olustur("201", "A"))["veri"]
+        self.kopru.mudahale_edildi(uyari_id)
+        sonuc = cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps(
+            {"sonuc": "dusme", "yaralanma": "hafif", "hekime_bildirildi": True, "not_metni": "Kontrol edildi"})))
+        self.assertTrue(sonuc["ok"], sonuc)
+        uyari = self.db.uyari_getir(uyari_id)
+        self.assertEqual((uyari["sonuc"], uyari["yaralanma"], uyari["hekime_bildirildi"], uyari["not_metni"]),
+                         ("dusme", "hafif", 1, "Kontrol edildi"))
+
+    def test_sonuc_kaydet_hatalari(self):
+        uyari_id = cevap(self.kopru.yatak_icin_uyari_olustur("201", "A"))["veri"]
+        self.assertEqual(cevap(self.kopru.sonuc_kaydet(uyari_id, "{}"))["mesaj"], GIRIS_GEREKLI)
+        self.kopru.giris("selin", "demo1234")
+        # henüz müdahale edilmedi
+        self.assertFalse(cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps({"sonuc": "su"})))["ok"])
+        self.kopru.mudahale_edildi(uyari_id)
+        gecersiz = cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps({"sonuc": "bilinmeyen"})))
+        self.assertIn("Geçersiz sonuç", gecersiz["mesaj"])
+        # boş yaralanma ve not None sayılır (düşme dışı sonuçta hata vermez)
+        self.assertTrue(cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps(
+            {"sonuc": "su", "yaralanma": "", "hekime_bildirildi": False, "not_metni": ""})))["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
