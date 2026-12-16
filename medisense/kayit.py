@@ -8,8 +8,9 @@ import hmac
 import os
 import secrets
 import sqlite3
+from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -40,16 +41,6 @@ def sifre_dogru_mu(sifre, kayitli_hash):
     return hmac.compare_digest(ozet.hex(), ozet_hex)
 
 
-@dataclass
-class Hemsire:
-    """Nöbetçi hemşire. Parola hash'i güvenlik için nesnede tutulmaz."""
-    ad_soyad: str
-    kullanici_adi: str
-    dahili: str | None = None
-    vardiya: str | None = None
-    id: int | None = None  # veritabanına eklenince dolar
-
-
 # Şemadaki CHECK kısıtlarıyla aynı olmalı
 RISK_SEVIYELERI = ("dusuk", "orta", "yuksek")
 # Müdahale sonrası "Ne oldu?" kodları (PLAN.md 4c)
@@ -57,15 +48,63 @@ UYARI_SONUCLARI = ("tuvalet", "su", "yuruyus", "huzursuz", "dusme", "yanlis", "d
 YARALANMA_DERECELERI = ("yok", "hafif", "ciddi")
 
 
+def _bos_metin(deger):
+    """None, metin olmayan değer, boş ya da yalnızca boşluktan oluşan metin ise True."""
+    return not isinstance(deger, str) or deger.strip() == ""
+
+
 @dataclass
-class Hasta:
-    """Yatan hasta. taburcu_tarihi boşsa hasta hâlâ yatıyordur."""
+class Kisi(ABC):
+    """Hasta ve Hemsire'nin ortak taban sınıfı. Doğrudan nesnesi oluşturulamaz.
+
+    Ortak alanlar: ad_soyad ve id. Ortak kural: ad soyad boş olamaz.
+    Her alt sınıf kendine özgü kurallarını _ek_kurallar() metodunda yazar;
+    dogrula() önce ortak kuralı, sonra alt sınıfın kurallarını denetler.
+    Nesne oluşturulurken ve Veritabani kayıt yazmadan önce dogrula() çağrılır,
+    böylece kurala uymayan kayıt veritabanına ulaşmaz.
+    """
     ad_soyad: str
+    # kw_only: id yalnızca adıyla verilir (id=5). Böylece alt sınıflardaki
+    # zorunlu alanlar ad_soyad'dan hemen sonra sırayla yazılabilir.
+    id: int | None = field(default=None, kw_only=True)  # veritabanına eklenince dolar
+
+    def __post_init__(self):
+        self.dogrula()
+
+    def dogrula(self):
+        """Kurala uymayan alan varsa Türkçe mesajlı ValueError verir."""
+        if _bos_metin(self.ad_soyad):
+            raise ValueError("Ad soyad boş olamaz.")
+        self._ek_kurallar()
+
+    @abstractmethod
+    def _ek_kurallar(self):
+        """Alt sınıfa özgü kurallar. Her alt sınıf bu metodu yazmak zorundadır."""
+
+
+@dataclass
+class Hemsire(Kisi):
+    """Nöbetçi hemşire. Parola hash'i güvenlik için nesnede tutulmaz."""
+    kullanici_adi: str
+    dahili: str | None = None
+    vardiya: str | None = None
+
+    def _ek_kurallar(self):
+        if _bos_metin(self.kullanici_adi):
+            raise ValueError("Kullanıcı adı boş olamaz.")
+
+
+@dataclass
+class Hasta(Kisi):
+    """Yatan hasta. taburcu_tarihi boşsa hasta hâlâ yatıyordur."""
     yatak_id: int | None = None
     risk_seviyesi: str = "orta"
     yatis_tarihi: str | None = None  # boş bırakılırsa eklenirken şimdiki zaman yazılır
     taburcu_tarihi: str | None = None
-    id: int | None = None
+
+    def _ek_kurallar(self):
+        if self.risk_seviyesi not in RISK_SEVIYELERI:
+            raise ValueError("Risk seviyesi dusuk, orta ya da yuksek olmalı.")
 
     def yatiyor_mu(self):
         """Hasta taburcu edilmemişse True."""
@@ -154,6 +193,7 @@ class Veritabani:
 
     def hemsire_ekle(self, hemsire, sifre):
         """Yeni hemşire ekler, oluşan id'yi nesneye yazar ve döndürür."""
+        hemsire.dogrula()
         try:
             with self._baglan() as baglanti:
                 imlec = baglanti.execute(
@@ -187,6 +227,7 @@ class Veritabani:
 
     def hemsire_guncelle(self, hemsire):
         """Hemşirenin bilgilerini günceller (parola hariç). Kayıt bulunursa True döner."""
+        hemsire.dogrula()
         try:
             with self._baglan() as baglanti:
                 imlec = baglanti.execute(
@@ -359,6 +400,7 @@ class Veritabani:
 
     def hasta_ekle(self, hasta):
         """Yeni hasta ekler, oluşan id'yi nesneye yazar ve döndürür."""
+        hasta.dogrula()
         if hasta.yatis_tarihi is None:
             hasta.yatis_tarihi = simdi()
         try:
@@ -403,6 +445,7 @@ class Veritabani:
 
     def hasta_guncelle(self, hasta):
         """Hastanın bilgilerini günceller. Kayıt bulunursa True döner."""
+        hasta.dogrula()
         try:
             with self._baglan() as baglanti:
                 imlec = baglanti.execute(

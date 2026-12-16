@@ -145,6 +145,43 @@ class KopruTestleri(unittest.TestCase):
         self.assertFalse(sonuc["ok"])
         self.assertIn("silinemez", sonuc["mesaj"])
 
+    # --- taburcu ---
+
+    def test_taburcu_giris_gerektirir(self):
+        self.assertEqual(cevap(self.kopru.hasta_taburcu_et(self.hasta_id))["mesaj"], GIRIS_GEREKLI)
+        self.assertTrue(self.db.hasta_getir(self.hasta_id).yatiyor_mu())
+
+    def test_uyarisi_olan_hasta_taburcu_edilir_gecmis_korunur(self):
+        # Silinemeyen hastanın yolu: müdahale edilmiş uyarısı var, taburcu edilir.
+        self.giris_yap()
+        uyari_id = self.db.uyari_olustur(self.yatak_a)
+        self.db.mudahale_edildi(uyari_id, self.selin_id)
+        sonuc = cevap(self.kopru.hasta_taburcu_et(self.hasta_id))
+        self.assertTrue(sonuc["ok"])
+        self.assertIsNotNone(sonuc["veri"]["taburcu_tarihi"])
+        # Hasta yatanlar listesinden çıkar, yatak boşalır, uyarı geçmişi durur.
+        veri = cevap(self.kopru.baslangic_verisi())["veri"]
+        self.assertEqual(veri["hastalar"], [])
+        self.assertIsNone(veri["yataklar"][0]["hasta_ad"])
+        self.assertIsNotNone(self.db.uyari_getir(uyari_id))
+        # Boşalan yatağa yeni hasta yatırılabilir.
+        yeni = cevap(self.kopru.hasta_kaydet(json.dumps({"ad_soyad": "Ece N.", "yatak_id": self.yatak_a})))
+        self.assertTrue(yeni["ok"])
+
+    def test_bekleyen_uyarisi_olan_hasta_taburcu_edilemez(self):
+        self.giris_yap()
+        self.db.uyari_olustur(self.yatak_a)
+        sonuc = cevap(self.kopru.hasta_taburcu_et(self.hasta_id))
+        self.assertFalse(sonuc["ok"])
+        self.assertIn("bekleyen uyarısı", sonuc["mesaj"])
+        self.assertTrue(self.db.hasta_getir(self.hasta_id).yatiyor_mu())
+
+    def test_taburcu_iki_kez_yapilmaz(self):
+        self.giris_yap()
+        self.assertTrue(cevap(self.kopru.hasta_taburcu_et(self.hasta_id))["ok"])
+        self.assertFalse(cevap(self.kopru.hasta_taburcu_et(self.hasta_id))["ok"])
+        self.assertFalse(cevap(self.kopru.hasta_taburcu_et(9999))["ok"])
+
     # --- hemşireler ---
 
     def test_hemsire_ekle_parola_zorunlu(self):

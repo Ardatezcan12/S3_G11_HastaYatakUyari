@@ -16,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from medisense.kayit import (  # noqa: E402
-    Hasta, Hemsire, Veritabani, sifre_dogru_mu, sifre_hashle, varsayilan_db_yolu,
+    Hasta, Hemsire, Kisi, Veritabani, sifre_dogru_mu, sifre_hashle, varsayilan_db_yolu,
 )
 
 
@@ -122,6 +122,52 @@ class SifreTestleri(unittest.TestCase):
 
     def test_bozuk_kayit_giris_vermez(self):
         self.assertFalse(sifre_dogru_mu("gizli123", "bozuk-deger"))
+
+
+class KisiTestleri(GeciciVeritabaniTesti):
+    """Kisi taban sınıfı, kalıtım ve nesnelerdeki kurallar."""
+
+    def test_kisi_dogrudan_olusturulamaz(self):
+        # Kisi soyut sınıftır: _ek_kurallar() yazılmadığı için nesnesi olmaz.
+        with self.assertRaises(TypeError):
+            Kisi("Selin Y.")
+
+    def test_hasta_ve_hemsire_kisiden_turer(self):
+        self.assertIsInstance(Hasta("Deniz A."), Kisi)
+        self.assertIsInstance(Hemsire("Selin Y.", "selin"), Kisi)
+
+    def test_ortak_kural_iki_alt_sinifta_da_gecerli(self):
+        for olustur in (lambda: Hasta("  "), lambda: Hemsire("", "selin"), lambda: Hasta(None)):
+            with self.assertRaisesRegex(ValueError, "Ad soyad boş olamaz."):
+                olustur()
+
+    def test_alt_sinif_kurallari(self):
+        with self.assertRaisesRegex(ValueError, "Kullanıcı adı boş olamaz."):
+            Hemsire("Selin Y.", " ")
+        with self.assertRaisesRegex(ValueError, "Risk seviyesi"):
+            Hasta("Deniz A.", risk_seviyesi="cok")
+
+    def test_id_yalnizca_adiyla_verilir(self):
+        self.assertEqual(Hemsire("Selin Y.", "selin", id=3).id, 3)
+        with self.assertRaises(TypeError):
+            Hemsire("Selin Y.", "selin", "152", "Gündüz", 3)
+
+    def test_sonradan_bozulan_nesne_kaydedilmez(self):
+        # Alan nesne oluşturulduktan sonra değiştirilse de Veritabani yazmadan önce denetler.
+        yatak_id = self.db.yatak_ekle("201", "A")
+        hasta = Hasta("Deniz A.", yatak_id=yatak_id)
+        self.db.hasta_ekle(hasta)
+        hasta.risk_seviyesi = "cok"
+        with self.assertRaisesRegex(ValueError, "Risk seviyesi"):
+            self.db.hasta_guncelle(hasta)
+        self.assertEqual(self.db.hasta_getir(hasta.id).risk_seviyesi, "orta")
+
+        hemsire = Hemsire("Selin Y.", "selin")
+        self.db.hemsire_ekle(hemsire, "a")
+        hemsire.kullanici_adi = ""
+        with self.assertRaisesRegex(ValueError, "Kullanıcı adı boş olamaz."):
+            self.db.hemsire_guncelle(hemsire)
+        self.assertEqual(self.db.hemsire_getir(hemsire.id).kullanici_adi, "selin")
 
 
 class HemsireTestleri(GeciciVeritabaniTesti):

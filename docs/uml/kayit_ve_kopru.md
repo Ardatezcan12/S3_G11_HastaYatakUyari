@@ -2,16 +2,17 @@
 
 MBP 207 · S3 G11 · Hazırlayan: Arda Tezcan
 
-Bu belge Arda Tezcan'ın bölümündeki dört sınıfı gösterir:
+Bu belge Arda Tezcan'ın bölümündeki beş sınıfı gösterir:
 
 | Sınıf | Dosya | Görevi |
 |---|---|---|
+| `Kisi` | `medisense/kayit.py` | Hasta ve Hemsire'nin soyut taban sınıfı: ortak alanlar ve kurallar |
 | `Hasta` | `medisense/kayit.py` | Yatan hasta kaydı (veri sınıfı) |
 | `Hemsire` | `medisense/kayit.py` | Nöbetçi hemşire kaydı (veri sınıfı) |
 | `Veritabani` | `medisense/kayit.py` | SQLite erişimi. Projedeki bütün SQL burada. |
 | `Kopru` | `medisense/kopru.py` | Arayüzün (MediSense.html) QWebChannel ile çağırdığı metotlar |
 
-Gösterim: `+` herkese açık, `-` sınıf içi (Python'da `_` ile başlayan ad), `$` statik metot. Tablolar ve sütunlar için bkz. [SQL belgesi](../SQL_belgesi.md).
+Gösterim: `+` herkese açık, `-` sınıf içi (Python'da `_` ile başlayan ad), `$` statik metot, `*` soyut metot. Boş uçlu üçgen ok kalıtımı gösterir. `Hasta` ve `Hemsire` kutularında yalnızca kendi alanları var; `ad_soyad`, `id` ve `dogrula()` `Kisi`'den gelir. Tablolar ve sütunlar için bkz. [SQL belgesi](../SQL_belgesi.md).
 
 ## 1. Sınıf diyagramı
 
@@ -19,25 +20,34 @@ Gösterim: `+` herkese açık, `-` sınıf içi (Python'da `_` ile başlayan ad)
 classDiagram
     direction LR
 
+    class Kisi {
+        <<abstract>>
+        +ad_soyad: str
+        +id: int | None
+        +dogrula() None
+        -_ek_kurallar()* None
+    }
+
     class Hemsire {
         <<dataclass>>
-        +ad_soyad: str
         +kullanici_adi: str
         +dahili: str | None
         +vardiya: str | None
-        +id: int | None
+        -_ek_kurallar() None
     }
 
     class Hasta {
         <<dataclass>>
-        +ad_soyad: str
         +yatak_id: int | None
         +risk_seviyesi: str = "orta"
         +yatis_tarihi: str | None
         +taburcu_tarihi: str | None
-        +id: int | None
+        -_ek_kurallar() None
         +yatiyor_mu() bool
     }
+
+    Kisi <|-- Hemsire : kalıtım
+    Kisi <|-- Hasta : kalıtım
 
     class Veritabani {
         +yol: Path
@@ -90,6 +100,7 @@ classDiagram
         +cikis() str
         +hasta_kaydet(bilgi_json) str
         +hasta_sil(hasta_id) str
+        +hasta_taburcu_et(hasta_id) str
         +hemsire_kaydet(bilgi_json) str
         +hemsire_sil(hemsire_id) str
         +yatak_icin_uyari_olustur(oda_no, yatak_no) str
@@ -113,6 +124,7 @@ classDiagram
 
 **İlişkiler**
 
+- `Hasta` ve `Hemsire`, soyut `Kisi` sınıfından türer. Ortak alanlar (`ad_soyad`, `id`) ve ortak kural ("ad soyad boş olamaz") bir kez, `Kisi`'de yazılır. `Kisi`'nin kendi nesnesi oluşturulamaz.
 - `Kopru`, PySide6'nın `QObject` sınıfından türer. QWebChannel yalnızca `QObject` nesnelerini sayfaya tanıtabilir. `+` ile gösterilen metotların hepsi `@Slot` olarak işaretlidir ve arayüzden çağrılır.
 - `Kopru` bir `Veritabani` nesnesini kullanır ama onu kendisi oluşturmaz. Nesne dışarıdan, kurucuya verilir (`main.py`, testler). Bu yüzden ilişki toplama (aggregation) olarak çizildi. Testler aynı `Kopru` sınıfını geçici bir veritabanıyla çalıştırabilir.
 - Giriş yapan hemşire `Kopru.aktif_hemsire` alanında tutulur. Oturum yoksa `None` olur.
@@ -120,6 +132,8 @@ classDiagram
 
 **Tasarım kararları**
 
+- *Kalıtım ve çok biçimlilik:* `Kisi.dogrula()` önce ortak kuralı denetler, sonra `_ek_kurallar()` metodunu çağırır. Bu metot `Kisi`'de soyuttur, her alt sınıf kendi kuralını yazar. `Hemsire` kullanıcı adının boş olmadığına, `Hasta` risk seviyesinin `dusuk`, `orta` ya da `yuksek` olduğuna bakar. Aynı çağrı nesnenin türüne göre farklı kuralı işletir.
+- *Kurallar nesnede:* `dogrula()` nesne oluşturulurken (`__post_init__`) ve `Veritabani` kayıt yazmadan önce (`hasta_ekle`, `hasta_guncelle`, `hemsire_ekle`, `hemsire_guncelle`) çağrılır. Bir alan sonradan değiştirilse bile kurala uymayan kayıt veritabanına ulaşmaz. Şemadaki `CHECK` kısıtları ikinci bir güvencedir.
 - *Kapsülleme:* Projedeki bütün SQL `Veritabani` içindedir. `Kopru` ve arayüz SQL yazmaz, yalnızca metot çağırır.
 - *Tek bağlantı noktası:* `_baglan()` her işlemde yeni bağlantı açar, yabancı anahtar kontrolünü açar, işlem bitince kaydeder ya da hata olursa geri alır. Seri port thread'i de aynı nesneyi güvenle kullanabilir.
 - *Hata çevirisi:* SQLite'ın `IntegrityError` hataları `_yatak_hatasi` ve `_hasta_hatasi` ile Türkçe mesajlı `ValueError`'a çevrilir. `Kopru` bu mesajı `{"ok": false, "mesaj": ...}` olarak arayüze iletir.

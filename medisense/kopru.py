@@ -137,6 +137,22 @@ class Kopru(QObject):
             return self._hatali(str(hata))
         return self._basarili()
 
+    @Slot(int, result=str)
+    def hasta_taburcu_et(self, hasta_id):
+        """Hastayı taburcu eder, yatağı boşalır. Kayıt ve uyarı geçmişi silinmez.
+
+        Uyarı kaydı olan hasta silinemediği için arayüzde silme yerine bu kullanılır.
+        Bekleyen uyarısı olan hasta taburcu edilemez; önce müdahale edilmelidir.
+        """
+        if not self._giris_yapildi_mi():
+            return self._hatali(GIRIS_GEREKLI)
+        try:
+            if not self.db.taburcu_et(hasta_id):
+                return self._hatali("Hasta bulunamadı ya da zaten taburcu edilmiş.")
+        except ValueError as hata:
+            return self._hatali(str(hata))
+        return self._basarili(asdict(self.db.hasta_getir(hasta_id)))
+
     # ------------------------------------------------------------------
     # Hemşireler
     # ------------------------------------------------------------------
