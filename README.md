@@ -9,7 +9,7 @@ Ekip içi plan ve görevler: [OKU.md](OKU.md) · [PLAN.md](PLAN.md) · [GOREVLER
 ## Gereksinimler
 
 - Windows 10 veya 11
-- Python 3.14 (`py -3.14` komutuyla açılabilmeli)
+- Python 3.12, 3.13 ya da 3.14 ([python.org](https://www.python.org/downloads/) kurulumu, `py` başlatıcısıyla birlikte)
 - İnternet bağlantısı (yalnızca ilk kurulumda paketleri indirmek için)
 - İsteğe bağlı: Arduino UNO, HC-SR04 sensör, LED ve buzzer ([kurulum](arduino/README.md))
 
@@ -19,18 +19,20 @@ Python paketleri `requirements.txt` dosyasında: PySide6 (arayüz penceresi) ve 
 
 Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. Dosya sırayla şunları yapar:
 
-1. Sanal ortam yoksa `%LOCALAPPDATA%\MediSense\venv` altında oluşturur ve paketleri kurar. İlk açılış birkaç dakika sürebilir.
+1. Sanal ortam yoksa `%LOCALAPPDATA%\MediSense\venv` altında oluşturur ve paketleri kurar. İlk açılış birkaç dakika sürebilir. Python sırayla `py -3.14`, `py -3.13`, `py -3.12` ile aranır; `py` başlatıcısı yoksa PATH'teki `python` sürümü 3.12–3.14 arasındaysa kullanılır. Paket kurulumu yarıda kalırsa sanal ortam silinir, bir sonraki açılışta kurulum baştan denenir.
 2. Veritabanı yoksa `seed.py` ile örnek verileri ekler.
 3. `main.py` ile uygulamayı açar. Hata olursa pencere kapanmadan mesajı gösterir.
 
 Sanal ortam ve veritabanı bilerek OneDrive dışında tutulur. OneDrive eşitlemesi SQLite dosyasını bozabilir.
+
+Sanal ortam bir kez kurulunca hangi Python ile kurulduysa onu kullanır. Python'u kaldırıp başka bir sürüm kurduysanız `%LOCALAPPDATA%\MediSense\venv` klasörünü silin; `baslat.bat` yeni sürümle yeniden kurar. Veritabanı bu işlemden etkilenmez.
 
 ### Elle çalıştırma (PyCharm veya terminal)
 
 Proje kökünde:
 
 ```powershell
-py -3.14 -m venv .venv
+py -3.14 -m venv .venv      # ya da py -3.13 / py -3.12
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python seed.py
 .venv\Scripts\python main.py

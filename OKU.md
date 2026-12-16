@@ -17,7 +17,7 @@ Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Esk
 
 ## Windows ve PyCharm
 
-En kolayı `baslat.bat` dosyasına çift tıklamaktır. Python 3.14 gerekir. İlk açılışta sanal ortamı kurar ve örnek verileri ekler. PyCharm ile elle çalıştırma adımları [README.md](README.md) dosyasında.
+En kolayı `baslat.bat` dosyasına çift tıklamaktır. Python 3.12, 3.13 ya da 3.14 gerekir. İlk açılışta sanal ortamı kurar ve örnek verileri ekler. PyCharm ile elle çalıştırma adımları [README.md](README.md) dosyasında.
 
 Önce giriş penceresi açılır. Demo kullanıcıları `selin` ve `emre`, parola `demo1234`. Giriş yapınca canlı takip ekranı açılır. 201/A yatağında müdahale bekleyen örnek uyarı ekrana gelir. Ses seviyesini kontrol edip Uyarıyı dene düğmesine basın. 201 / A kartı ve zemin renk değiştirir. Müdahale edildi düğmesi uyarıyı ve sesi durdurur. Ayarlar'dan hareketi azaltabilir ve sesi kapatabilirsiniz.
 
