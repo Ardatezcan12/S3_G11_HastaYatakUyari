@@ -10,7 +10,7 @@ Ekip içi plan ve görevler: [OKU.md](OKU.md) · [PLAN.md](PLAN.md) · [GOREVLER
 
 - Windows 10 veya 11
 - Python 3.12, 3.13 ya da 3.14 ([python.org](https://www.python.org/downloads/) kurulumu, `py` başlatıcısıyla birlikte)
-- İnternet bağlantısı (yalnızca ilk kurulumda paketleri indirmek için)
+- İnternet bağlantısı: ilk kurulumda paketleri indirmek için gerekir. Uygulama açıkken uyarıların ekipteki diğer bilgisayarlara gitmesi için de kullanılır (ortak kanal, aşağıda). İnternet yoksa uygulama yerel olarak çalışmaya devam eder.
 - İsteğe bağlı: Arduino UNO, HC-SR04 sensör, LED ve buzzer ([kurulum](arduino/README.md))
 
 Python paketleri `requirements.txt` dosyasında: PySide6 (arayüz penceresi), pyserial (Arduino seri bağlantısı) ve certifi (ekip uyarı kanalının HTTPS bağlantısı). Sanal ortam daha önce kurulduysa yeni paket için bir kez `pip install -r requirements.txt` çalıştırın.
@@ -60,28 +60,30 @@ Bunlar demo bilgileridir, gerçek bir parola değildir. Parolalar veritabanında
 - Örnek veri: [sql/ornek_veri.sql](sql/ornek_veri.sql). Tabloların, kuralların ve örnek sorguların açıklaması: [docs/SQL_belgesi.md](docs/SQL_belgesi.md).
 - Bütün sorgular `medisense/kayit.py` içindeki `Veritabani` sınıfındadır. Arayüz veritabanına doğrudan erişmez.
 - Hasta ve hemşire ekleme, düzenleme, silme; giriş; uyarı, müdahale ve sonuç kayıtları kalıcıdır. Uygulama kapatılıp açıldığında kayıtlar ve müdahale bekleyen uyarılar geri gelir.
+- Uyarı kaydı olan hasta silinemez, geçmiş kaybolmasın diye.
 
 ## Mimari
 
 ```
 MediSense.html  (görünüm, JavaScript)
       │  QWebChannel: "kopru" nesnesi, JSON metinleri
-      │  ▲ arduino_olcum sinyali (mesafe, cm)
+      │  ▲ sinyaller: arduino_olcum, uzak_uyari, kanal_durumu
       ▼  │
 medisense/kopru.py   Kopru   (arayüzün çağırdığı metotlar)
-      │                                   │
-      ▼                                   ▼
-medisense/kayit.py                        medisense/sensor.py
-Veritabani, Kisi, Hasta, Hemsire          ArduinoSensor, ArduinoCikis, SeriBaglanti
-      │                                   │
-      ▼                                   ▼
-SQLite (hastane.db)                       Arduino UNO (USB seri port)
+      │                                   │                                   │
+      ▼                                   ▼                                   ▼
+medisense/kayit.py                        medisense/sensor.py                 medisense/ortak_kanal.py
+Veritabani, Kisi, Hasta, Hemsire          ArduinoSensor, ArduinoCikis,        OrtakUyariKanali
+      │                                   SeriBaglanti                        │
+      ▼                                   ▼                                   ▼
+SQLite (hastane.db)                       Arduino UNO (USB seri port)         ntfy.sh (internet)
 ```
 
 - `main.py` pencereyi açar, `Kopru` nesnesini sayfaya bağlar.
 - `Kopru` metotları `{"ok": true, "veri": ...}` ya da `{"ok": false, "mesaj": "..."}` biçiminde JSON döndürür.
 - `MediSense.html` tarayıcıda doğrudan açılırsa köprü olmadığı için yerleşik örnek verilerle çalışır, hiçbir şey kaydetmez.
 - Arduino Python'dan bağlanır. Arayüzdeki **Arduino bağla** düğmesi `Kopru.arduino_bagla` metodunu çağırır, port açılır ve `ArduinoSensor` ölçümleri ayrı bir thread'de okur. Her ölçüm `arduino_olcum` sinyaliyle arayüze gider. Arayüz alarm kararını verince `Kopru.arduino_alarm` karttaki LED ve buzzer'ı açar ya da kapatır. Pencere kapanınca `arduino_kes` alarmı kapatır ve portu bırakır. Ayrıntılar: [arduino/README.md](arduino/README.md).
+- Uyarılar ekipteki diğer bilgisayarlara da gider (`medisense/ortak_kanal.py`, ücretsiz ntfy.sh servisi üzerinden). Bir bilgisayarda açılan uyarı, uygulaması açık olan herkeste çalar. Herhangi birinde **Müdahale edildi**'ye basılınca hepsinde kapanır. Arayüz `Kopru.uyari_paylas` ile gönderir, başkalarından gelenler `uzak_uyari` sinyaliyle gelir. Uzaktan gelen uyarı yerel veritabanına yazılmaz; kaydı, uyarıyı açan bilgisayar tutar. İnternetsiz demo için kanal `MEDISENSE_KANAL=kapali` ortam değişkeniyle kapatılır (PowerShell: `$env:MEDISENSE_KANAL = "kapali"`, ardından uygulamayı aynı pencereden başlatın).
 - Alarm kararı şimdilik arayüzde (JavaScript) veriliyor. `medisense/takip.py` içinde müdahale süresini hesaplayan `Uyari` sınıfı var. Alarm durum makinesi (`TakipYoneticisi`) henüz yazılmadı ve uygulamaya bağlı değil. Bkz. [GOREVLER.md](GOREVLER.md).
 
 ## Testler
@@ -99,7 +101,7 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 |---|---|
 | `main.py`, `baslat.bat` | Uygulamayı başlatır |
 | `MediSense.html` | Arayüz |
-| `medisense/` | Python paketi: `kayit.py` (kayıtlar, veritabanı), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `takip.py` (uyarı ve müdahale süresi) |
+| `medisense/` | Python paketi: `kayit.py` (kayıtlar, veritabanı), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `ortak_kanal.py` (ekiple uyarı paylaşımı), `takip.py` (uyarı ve müdahale süresi) |
 | `sql/sema.sql` | Veritabanı şeması |
 | `sql/ornek_veri.sql` | Örnek veri, SQL `INSERT` olarak |
 | `seed.py` | Aynı örnek veriyi veritabanına ekleyen betik |

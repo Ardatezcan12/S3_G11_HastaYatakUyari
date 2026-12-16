@@ -487,7 +487,7 @@ class Veritabani:
                 imlec = baglanti.execute("DELETE FROM hasta WHERE id = ?", (hasta_id,))
         except sqlite3.IntegrityError as hata:
             raise ValueError(
-                "Bu hastanın uyarı kayıtları var, silinemez. Bunun yerine taburcu edebilirsiniz."
+                "Bu hastanın uyarı kayıtları var, silinemez."
             ) from hata
         return imlec.rowcount == 1
 
