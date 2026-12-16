@@ -66,17 +66,23 @@ Bunlar demo bilgileridir, gerçek bir parola değildir. Parolalar veritabanında
 ```
 MediSense.html  (görünüm, JavaScript)
       │  QWebChannel: "kopru" nesnesi, JSON metinleri
-      ▼
+      │  ▲ arduino_olcum sinyali (mesafe, cm)
+      ▼  │
 medisense/kopru.py   Kopru   (arayüzün çağırdığı metotlar)
-      │
-      ▼
-medisense/kayit.py   Veritabani, Hasta, Hemsire   ──▶  SQLite (hastane.db)
+      │                                   │
+      ▼                                   ▼
+medisense/kayit.py                        medisense/sensor.py
+Veritabani, Kisi, Hasta, Hemsire          ArduinoSensor, ArduinoCikis, SeriBaglanti
+      │                                   │
+      ▼                                   ▼
+SQLite (hastane.db)                       Arduino UNO (USB seri port)
 ```
 
 - `main.py` pencereyi açar, `Kopru` nesnesini sayfaya bağlar.
 - `Kopru` metotları `{"ok": true, "veri": ...}` ya da `{"ok": false, "mesaj": "..."}` biçiminde JSON döndürür.
 - `MediSense.html` tarayıcıda doğrudan açılırsa köprü olmadığı için yerleşik örnek verilerle çalışır, hiçbir şey kaydetmez.
-- Sensör okuma (`medisense/sensor.py`) ve alarm takibi (`medisense/takip.py`) henüz yazılmadı. Bkz. [GOREVLER.md](GOREVLER.md).
+- Arduino Python'dan bağlanır. Arayüzdeki **Arduino bağla** düğmesi `Kopru.arduino_bagla` metodunu çağırır, port açılır ve `ArduinoSensor` ölçümleri ayrı bir thread'de okur. Her ölçüm `arduino_olcum` sinyaliyle arayüze gider. Arayüz alarm kararını verince `Kopru.arduino_alarm` karttaki LED ve buzzer'ı açar ya da kapatır. Pencere kapanınca `arduino_kes` alarmı kapatır ve portu bırakır. Ayrıntılar: [arduino/README.md](arduino/README.md).
+- Alarm kararı şimdilik arayüzde (JavaScript) veriliyor. `medisense/takip.py` içinde müdahale süresini hesaplayan `Uyari` sınıfı var. Alarm durum makinesi (`TakipYoneticisi`) henüz yazılmadı ve uygulamaya bağlı değil. Bkz. [GOREVLER.md](GOREVLER.md).
 
 ## Testler
 
@@ -93,7 +99,7 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 |---|---|
 | `main.py`, `baslat.bat` | Uygulamayı başlatır |
 | `MediSense.html` | Arayüz |
-| `medisense/` | Python paketi (`kayit.py`, `kopru.py`) |
+| `medisense/` | Python paketi: `kayit.py` (kayıtlar, veritabanı), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `takip.py` (uyarı ve müdahale süresi) |
 | `sql/sema.sql` | Veritabanı şeması |
 | `sql/ornek_veri.sql` | Örnek veri, SQL `INSERT` olarak |
 | `seed.py` | Aynı örnek veriyi veritabanına ekleyen betik |
