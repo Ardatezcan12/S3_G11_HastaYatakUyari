@@ -48,19 +48,19 @@ Dosya: `medisense/sensor.py`
 
 Dosyalar: `medisense/kayit.py`, `sql/sema.sql`
 
-- [ ] `Hasta`, `Hemsire` sınıfları (madde 2)
-- [ ] `Veritabani`: hasta ve hemşire için ekle / güncelle / sil / listele
-- [ ] SQLite şeması: `hemsire`, `hasta`, `yatak`, `uyari` (madde 9). Her bağlantıda `PRAGMA foreign_keys = ON`.
-- [ ] `uyari` tablosuna müdahale sonucu sütunları: `sonuc`, `yaralanma`, `hekime_bildirildi`, `not_metni` (madde 4c)
-- [ ] Uygulama yeniden açılınca açık uyarılar (`mudahale IS NULL`) geri yüklensin
-- [ ] Giriş: `giris_dogrula`, parola `hashlib.pbkdf2_hmac` + tuz ile saklansın. Yanlış girişte "Kullanıcı adı veya parola hatalı" (madde 10).
+- [x] `Hasta`, `Hemsire` sınıfları (madde 2)
+- [x] `Veritabani`: hasta ve hemşire için ekle / güncelle / sil / listele (yatak ve uyarı metotları da var, bkz. PLAN madde 9)
+- [x] SQLite şeması: `hemsire`, `hasta`, `yatak`, `uyari` (madde 9). Her bağlantıda `PRAGMA foreign_keys = ON`.
+- [x] `uyari` tablosuna müdahale sonucu sütunları: `sonuc`, `yaralanma`, `hekime_bildirildi`, `not_metni` (madde 4c)
+- [ ] Uygulama yeniden açılınca açık uyarılar geri yüklensin. Veritabanı tarafı hazır: `bekleyen_uyarilar()`. Arayüze bağlanması kaldı.
+- [x] Giriş: `giris_dogrula`, parola `hashlib.pbkdf2_hmac` + tuz ile saklansın. Yanlış girişte "Kullanıcı adı veya parola hatalı" (madde 10).
 - [ ] Örnek kullanıcı ve parola README'de. Gerçek bilgi kullanılmasın.
 - [ ] Hasta ve hemşire ekranlarındaki ekle / düzenle / sil gerçekten kaydetsin (şu an önizleme)
-- [ ] SQL belgesi: şema + örnek veri
-- [ ] Depo düzeni: `.gitignore` (`.venv/`, `__pycache__/`, `*.db`, `.idea/`), klasör yapısı (madde 11)
+- [ ] SQL belgesi: şema + örnek veri. Şema `sql/sema.sql`, örnek veri `seed.py` (Python). Belge olarak derlenmesi kaldı.
+- [ ] Depo düzeni: `.gitignore` hazır, `medisense/`, `sql/`, `tests/` açıldı. Klasör yapısının geri kalanı (madde 11) kaldı.
 - [ ] Son paket kontrolü (madde 12)
 - [ ] Kendi bölümünün UML'i ve README'si
-- [ ] Sunum sorusu: "Bir hastayı güncelledikten sonra değişikliğin kalıcı olduğunu nasıl gösterirsin?"
+- [ ] Sunum sorusu: "Bir hastayı güncelledikten sonra değişikliğin kalıcı olduğunu nasıl gösterirsin?" (yardımcı: `tests/test_kayit.py` içindeki `test_guncelleme_kalici`)
 
 ---
 

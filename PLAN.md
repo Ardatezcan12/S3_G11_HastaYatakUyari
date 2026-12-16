@@ -191,40 +191,35 @@ HTML'deki uyarı bandı tek ve 201/A'ya sabit yazılmış. İki yatak aynı anda
 
 ---
 
-## 9. SQLite şeması — Öneri (Arda)
+## 9. SQLite şeması — Uygulandı (Arda)
 
-```sql
-CREATE TABLE hemsire (
-  hemsire_id INTEGER PRIMARY KEY,
-  ad TEXT NOT NULL, dahili TEXT, vardiya TEXT,
-  kullanici TEXT UNIQUE NOT NULL, parola_hash TEXT NOT NULL
-);
-CREATE TABLE hasta (
-  hasta_id INTEGER PRIMARY KEY,
-  hasta_no TEXT UNIQUE NOT NULL, ad TEXT NOT NULL
-);
-CREATE TABLE yatak (
-  yatak_id TEXT PRIMARY KEY,                 -- '201/A'
-  oda TEXT NOT NULL,
-  hasta_id INTEGER UNIQUE REFERENCES hasta(hasta_id) ON DELETE SET NULL,
-  hemsire_id INTEGER REFERENCES hemsire(hemsire_id) ON DELETE SET NULL,
-  sensor TEXT NOT NULL DEFAULT 'simulasyon'  -- 'arduino' | 'simulasyon'
-);
-CREATE TABLE uyari (
-  uyari_id INTEGER PRIMARY KEY,
-  yatak_id TEXT NOT NULL REFERENCES yatak(yatak_id),
-  hasta_id INTEGER REFERENCES hasta(hasta_id),
-  baslangic TEXT NOT NULL,                   -- ISO 8601: '2026-12-18T10:24:11'
-  mudahale TEXT,                             -- NULL = açık uyarı
-  hemsire_id INTEGER REFERENCES hemsire(hemsire_id),
-  sonuc TEXT, yaralanma TEXT,                -- madde 4c
-  hekime_bildirildi INTEGER NOT NULL DEFAULT 0, not_metni TEXT
-);
+Şemanın kendisi `sql/sema.sql` dosyasında, bütün sorgular `medisense/kayit.py` içindeki `Veritabani` sınıfında. Ayrıntılı sütunlar için şema dosyasına bakın.
+
+```
+hemsire: id, ad_soyad, kullanici_adi UNIQUE, sifre_hash ("tuz$hash"), dahili, vardiya
+yatak:   id, oda_no, yatak_no, sensor_id, hemsire_id -> hemsire     UNIQUE (oda_no, yatak_no)
+hasta:   id, ad_soyad, yatak_id -> yatak, risk_seviyesi (dusuk|orta|yuksek),
+         yatis_tarihi, taburcu_tarihi (NULL = yatıyor)
+uyari:   id, hasta_id -> hasta, yatak_id -> yatak, olusma_zamani,
+         durum (bekliyor|mudahale_edildi), hemsire_id -> hemsire, mudahale_zamani,
+         sonuc, yaralanma, hekime_bildirildi, not_metni                (madde 4c)
 ```
 
-- `PRAGMA foreign_keys = ON;` her bağlantıda açılmalı.
-- Açık uyarısı olan hasta silinmeye çalışılırsa ne olacak? ☐ karar (öneri: engelle, uyarı ver).
-- Uygulama yeniden açıldığında açık uyarılar (`mudahale IS NULL`) geri yüklenmeli (19 Aralık testi).
+- Veritabanı dosyası OneDrive dışında: `%LOCALAPPDATA%\MediSense\hastane.db`. `MEDISENSE_DB` ortam değişkeniyle değiştirilebilir. WAL kullanılmıyor.
+- `PRAGMA foreign_keys = ON` her bağlantıda açılıyor. Her metot kendi bağlantısını açıp kapattığı için seri port thread'i de güvenle kullanabilir.
+- Yatak kimliği sayı. Arayüzdeki "201 / A" etiketi `oda_no` ve `yatak_no` sütunlarından oluşuyor, `yatak_bul("201", "A")` ile id'ye çevriliyor. Madde 2'deki `Yatak.yatak_id: str` buna göre uyarlanmalı (Oğuz).
+- Bir yatakta aynı anda tek hasta ve tek bekleyen uyarı olabilir. Bunu kısmi UNIQUE index'ler veritabanı düzeyinde sağlıyor.
+- Açık uyarısı olan hasta: **silinemez** (uyarı kaydı olan hiçbir hasta silinemez, taburcu edilir). Bekleyen uyarısı olan hasta taburcu da edilemez. ☐ ekip onayı
+- Uygulama yeniden açıldığında açık uyarılar `bekleyen_uyarilar()` ile geri yükleniyor (19 Aralık testi).
+- Örnek veri: `py -3.14 seed.py` veritabanını sıfırlayıp HTML'deki sahte kayıtları ekler. Demo kullanıcılar `selin` ve `emre`, parola `demo1234`.
+
+**`Veritabani` metotları (diğer bölümler için):**
+
+- Hemşire: `hemsire_ekle`, `hemsire_getir`, `hemsireleri_listele`, `hemsire_guncelle`, `sifre_degistir`, `hemsire_sil`, `giris_dogrula(kullanici_adi, sifre) -> Hemsire | None`
+- Yatak (`sqlite3.Row` döner): `yatak_ekle`, `yatak_getir`, `yatak_bul`, `yataklari_listele` (yatan hasta ve hemşire adıyla), `yatak_guncelle`, `yatak_sil`
+- Hasta: `hasta_ekle`, `hasta_getir`, `hastalari_listele(sadece_yatanlar=True)`, `yataktaki_hasta`, `hasta_guncelle`, `taburcu_et`, `hasta_sil`
+- Uyarı (`sqlite3.Row` döner): `uyari_olustur(yatak_id) -> id | None` (bekleyen varsa onun id'si, boş yatakta `None`), `bekleyen_uyarilar()` (en eski üstte), `mudahale_edildi(uyari_id, hemsire_id)`, `sonuc_kaydet(...)`, `uyari_getir`, `uyari_gecmisi(limit)`. Satırlarda `oda_no`, `yatak_no`, `hasta_ad`, `hemsire_ad` ve müdahale süresi `sure_sn` de bulunur.
+- Hatalı işlemler (aynı kullanıcı adı, dolu yatak, kullanımdaki kaydı silme...) Türkçe mesajlı `ValueError` verir; arayüz bu mesajı doğrudan gösterebilir.
 
 ---
 
