@@ -72,6 +72,9 @@ class OlayCozmeTesti(unittest.TestCase):
         self.assertEqual(olay_coz(json.dumps(olay())),
                          {"tur": "ac", "yatak": "201A", "kim": "Emre D."})
 
+    def test_kritik_olayi_gecerli(self):
+        self.assertEqual(olay_coz(json.dumps(olay(tur="kritik")))["tur"], "kritik")
+
     def test_kendi_mesajimiz_yok_sayilir(self):
         self.assertIsNone(olay_coz(json.dumps(olay(gonderen="ben")), "ben"))
 

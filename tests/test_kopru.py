@@ -18,7 +18,7 @@ from medisense.kayit import Hasta, Hemsire, Veritabani  # noqa: E402
 PYSIDE_VAR = importlib.util.find_spec("PySide6") is not None
 if PYSIDE_VAR:
     from medisense.kopru import (  # noqa: E402
-        ARDUINO_ACILAMADI, ARDUINO_BAGLI_DEGIL, GIRIS_GEREKLI, HATALI_GIRIS, Kopru,
+        ARDUINO_ACILAMADI, ARDUINO_BAGLI_DEGIL, GIRIS_GEREKLI, HATALI_GIRIS, YONETICI_GEREKLI, Kopru,
     )
 
 
@@ -247,6 +247,86 @@ class KopruTestleri(unittest.TestCase):
 
 
 @unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
+class KopruYetkiVeAyarTestleri(unittest.TestCase):
+    """Rol yetkileri (PLAN.md 10), kalıcı eşikler (4b) ve "Diğer" notu (4c)."""
+
+    def setUp(self):
+        self.klasor = tempfile.TemporaryDirectory()
+        self.db = Veritabani(Path(self.klasor.name) / "test.db")
+        self.selin_id = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "demo1234")  # ilk: yönetici
+        self.emre_id = self.db.hemsire_ekle(Hemsire("Emre D.", "emre", vardiya="Gündüz"), "demo1234")
+        self.kopru = Kopru(self.db)
+
+    def tearDown(self):
+        self.klasor.cleanup()
+
+    def kaydet(self, **bilgi):
+        return cevap(self.kopru.hemsire_kaydet(json.dumps(bilgi)))
+
+    def test_giris_rolu_dondurur(self):
+        self.assertEqual(cevap(self.kopru.giris("selin", "demo1234"))["veri"]["rol"], "yonetici")
+        self.assertEqual(cevap(self.kopru.giris("emre", "demo1234"))["veri"]["rol"], "hemsire")
+
+    def test_hemsire_baskasini_ekleyemez_silemez_duzenleyemez(self):
+        self.kopru.giris("emre", "demo1234")
+        for sonuc in (self.kaydet(ad_soyad="Ali V.", kullanici_adi="ali", sifre="x"),
+                      self.kaydet(id=self.selin_id, ad_soyad="Selin", kullanici_adi="selin"),
+                      cevap(self.kopru.hemsire_sil(self.selin_id))):
+            self.assertEqual(sonuc, {"ok": False, "mesaj": YONETICI_GEREKLI})
+        self.assertEqual(len(self.db.hemsireleri_listele()), 2)
+
+    def test_hemsire_kendini_duzenler_ama_rolunu_degistiremez(self):
+        self.kopru.giris("emre", "demo1234")
+        sonuc = self.kaydet(id=self.emre_id, ad_soyad="Emre Demir", kullanici_adi="emre",
+                            vardiya="Gece", rol="yonetici", sifre="yeni123")
+        self.assertTrue(sonuc["ok"])
+        emre = self.db.hemsire_getir(self.emre_id)
+        self.assertEqual((emre.ad_soyad, emre.vardiya, emre.rol), ("Emre Demir", "Gece", "hemsire"))
+        self.assertIsNotNone(self.db.giris_dogrula("emre", "yeni123"))
+
+    def test_yonetici_ekler_ve_rol_verir(self):
+        self.kopru.giris("selin", "demo1234")
+        self.assertEqual(self.kaydet(ad_soyad="Ali V.", kullanici_adi="ali", sifre="x")["veri"]["rol"],
+                         "hemsire")
+        self.assertTrue(self.kaydet(id=self.emre_id, ad_soyad="Emre D.", kullanici_adi="emre",
+                                    rol="yonetici")["ok"])
+        self.assertEqual(self.db.hemsire_getir(self.emre_id).rol, "yonetici")
+        # rol gönderilmezse mevcut rol korunur
+        self.assertTrue(self.kaydet(id=self.emre_id, ad_soyad="Emre D.", kullanici_adi="emre")["ok"])
+        self.assertEqual(self.db.hemsire_getir(self.emre_id).rol, "yonetici")
+        self.assertFalse(self.kaydet(ad_soyad="Can", kullanici_adi="can", sifre="x", rol="sef")["ok"])
+
+    def test_son_yonetici_kendini_hemsire_yapamaz(self):
+        self.kopru.giris("selin", "demo1234")
+        sonuc = self.kaydet(id=self.selin_id, ad_soyad="Selin Y.", kullanici_adi="selin", rol="hemsire")
+        self.assertFalse(sonuc["ok"])
+        self.assertEqual(self.kopru.aktif_hemsire.rol, "yonetici")
+
+    def test_esikler_baslangic_verisinde(self):
+        self.assertEqual(cevap(self.kopru.baslangic_verisi())["veri"]["esikler"],
+                         {"hizli_sn": 15, "kritik_sn": 45})
+
+    def test_esikleri_yalnizca_yonetici_kaydeder(self):
+        self.assertEqual(cevap(self.kopru.esikleri_kaydet(20, 60))["mesaj"], GIRIS_GEREKLI)
+        self.kopru.giris("emre", "demo1234")
+        self.assertEqual(cevap(self.kopru.esikleri_kaydet(20, 60))["mesaj"], YONETICI_GEREKLI)
+        self.kopru.giris("selin", "demo1234")
+        self.assertEqual(cevap(self.kopru.esikleri_kaydet(20, 60))["veri"], {"hizli_sn": 20, "kritik_sn": 60})
+        self.assertFalse(cevap(self.kopru.esikleri_kaydet(60, 20))["ok"])
+        self.assertEqual(cevap(self.kopru.esikler())["veri"], {"hizli_sn": 20, "kritik_sn": 60})
+
+    def test_diger_sonucunda_not_zorunlu(self):
+        yatak = self.db.yatak_ekle("201", "A")
+        self.db.hasta_ekle(Hasta("Deniz A.", yatak_id=yatak))
+        uyari_id = self.db.uyari_olustur(yatak)
+        self.kopru.giris("emre", "demo1234")
+        self.kopru.mudahale_edildi(uyari_id)
+        self.assertFalse(cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps({"sonuc": "diger"})))["ok"])
+        self.assertTrue(cevap(self.kopru.sonuc_kaydet(
+            uyari_id, json.dumps({"sonuc": "diger", "not_metni": "Pencereyi açtı"})))["ok"])
+
+
+@unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
 class KopruUyariZinciriTestleri(unittest.TestCase):
     """Sensör alarmı -> müdahale -> sonuç zincirinin köprü tarafı."""
 
@@ -411,7 +491,7 @@ class SahteKanal:
         self.bagli = False
 
     def gonder(self, tur, yatak, kim=""):
-        if tur not in ("ac", "kapat"):
+        if tur not in ("ac", "kapat", "kritik"):
             raise ValueError("Bilinmeyen uyarı türü.")
         self.gonderilenler.append((tur, yatak, kim))
         return True
@@ -437,6 +517,11 @@ class KopruOrtakKanalTestleri(unittest.TestCase):
         self.kopru.uyari_paylas("kapat", "201A")
         self.assertEqual(self.kanal.gonderilenler,
                          [("ac", "201A", "Selin Y."), ("kapat", "201A", "Selin Y.")])
+
+    def test_kritik_cagrisi_paylasilir(self):
+        self.kopru.giris("selin", "demo1234")
+        self.assertTrue(cevap(self.kopru.uyari_paylas("kritik", "201A"))["ok"])
+        self.assertEqual(self.kanal.gonderilenler, [("kritik", "201A", "Selin Y.")])
 
     def test_giris_yokken_de_paylasilir(self):
         self.assertTrue(cevap(self.kopru.uyari_paylas("ac", "201A"))["ok"])

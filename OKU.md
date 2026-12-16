@@ -24,6 +24,7 @@ Bir bilgisayarda açılan uyarı, uygulaması açık olan herkeste çalar. Herha
 - Kanal adı depoda yazılıdır ve depo herkese açıktır. Kanala yalnızca yatak anahtarı ("201A") ve hemşire adı gider, hasta adı gitmez. Gerçek veri girmeyin.
 - İnternet yoksa uygulama tek başına çalışmaya devam eder, bağlantı gelince kendisi yeniden bağlanır.
 - Kanalı kapatmak için uygulamayı `MEDISENSE_KANAL=kapali` ortam değişkeniyle başlatın.
+- Bir uyarı kritik eşiği (varsayılan 45 sn) aşıp hâlâ müdahale edilmemişse, onu açan bilgisayar kanala bir kez **kritik** çağrısı gönderir. Diğer bilgisayarlarda alarm kritik olarak görünür ve "kritik süre aşıldı, müdahale bekleniyor" bildirimi çıkar.
 
 ## Windows ve PyCharm
 

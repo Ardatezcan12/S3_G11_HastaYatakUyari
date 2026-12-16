@@ -13,12 +13,12 @@ Herkes kendi bölümünü işaretlesin. Biten maddeyi `[x]` yapıp aynı commit'
 - [x] Python ↔ arayüz yöntemi: QWebChannel. Köprü `medisense/kopru.py` (madde 1)
 - [ ] Sınıf iskeleti kabul edilsin ve `medisense/` paketine boş gövdelerle konsun (madde 2)
 - [ ] ieüLearn kapanış saati öğrenilsin (madde 13)
-- [ ] Açık kararlar:
-  - [ ] Kritik eşik aşılınca gerçekten başka hemşirelere bildirim gidecek mi? (madde 4b)
-  - [ ] Müdahale süresi eşikleri nerede kalıcı tutulacak: `ayar` tablosu mu, dosya mı? (madde 4b)
-  - [ ] Müdahale sonucunda "Diğer" seçilince not zorunlu mu? (madde 4c)
-  - [ ] Açık uyarısı olan hasta silinmek istenirse ne olacak? (madde 9)
-  - [ ] Hemşire / yönetici rolü gerekli mi? (madde 10)
+- [x] Açık kararlar (17 Aralık, ayrıntı PLAN.md'de):
+  - [x] Kritik eşik aşılınca başka hemşirelere bildirim gidiyor: ekip kanalıyla bir kez "kritik" çağrısı (madde 4b)
+  - [x] Müdahale süresi eşikleri veritabanında `ayar` tablosunda kalıcı, yalnızca yönetici değiştirir (madde 4b)
+  - [x] "Diğer" seçilince not zorunlu (madde 4c)
+  - [x] Açık uyarısı olan hasta silinemez, taburcu edilemez, yatağı değiştirilemez; önce müdahale (madde 9)
+  - [x] Hemşire / yönetici rolü var: yönetici hemşireleri ve eşikleri yönetir (madde 10)
 
 ---
 

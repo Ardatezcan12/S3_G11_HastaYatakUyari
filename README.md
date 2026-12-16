@@ -44,10 +44,12 @@ py -3.14 -m venv .venv      # ya da py -3.13 / py -3.12
 
 Uygulama açılınca giriş penceresi gelir. Giriş yapmadan devam edilemez.
 
-| Kullanıcı adı | Parola | Hemşire | Sorumlu olduğu yataklar |
-|---|---|---|---|
-| `selin` | `demo1234` | Selin Y. (dahili 152) | 201/A, 201/B, 203/A, 203/B |
-| `emre` | `demo1234` | Emre D. (dahili 153) | 202/A, 202/B |
+| Kullanıcı adı | Parola | Hemşire | Rol | Sorumlu olduğu yataklar |
+|---|---|---|---|---|
+| `selin` | `demo1234` | Selin Y. (dahili 152) | Yönetici | 201/A, 201/B, 203/A, 203/B |
+| `emre` | `demo1234` | Emre D. (dahili 153) | Hemşire | 202/A, 202/B |
+
+Yönetici hemşire ekler, siler, rol verir ve Ayarlar'daki müdahale süresi eşiklerini değiştirir (eşikler veritabanında kalıcıdır). Hemşire hasta kayıtlarını ve uyarıları yönetir, hemşire listesinde yalnızca kendi bilgilerini düzenler.
 
 Bunlar demo bilgileridir, gerçek bir parola değildir. Parolalar veritabanında düz metin olarak değil, tuzlu PBKDF2 özeti olarak saklanır. Yanlış girişte yalnızca "Kullanıcı adı veya parola hatalı" mesajı görünür.
 

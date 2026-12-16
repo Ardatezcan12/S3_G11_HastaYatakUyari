@@ -6,7 +6,7 @@
 -- Önce şema, sonra bu dosya çalıştırılır. Boş bir veritabanı gerekir:
 --   sqlite3 deneme.db ".read sql/sema.sql" ".read sql/ornek_veri.sql"
 --
--- Demo girişleri: selin / demo1234, emre / demo1234
+-- Demo girişleri: selin / demo1234 (yönetici), emre / demo1234 (hemşire)
 -- sifre_hash "tuz$özet" biçimindedir (PBKDF2-HMAC). Değerler demo1234 parolasının özetidir.
 -- Uyarı 7 müdahale bekliyor; uygulama açılınca ekrana gelir.
 
@@ -15,9 +15,9 @@ PRAGMA foreign_keys = ON;
 BEGIN;
 
 -- hemsire (2 kayıt)
-INSERT INTO hemsire (id, ad_soyad, kullanici_adi, sifre_hash, dahili, vardiya) VALUES
-    (1, 'Selin Y.', 'selin', '8c354ace7f8bd734b2d7f803cb52b198$25aada42b0af976f78b1ee7ecd6b42a90e6791db6d18a3183121c73c6a578eea', '152', 'Gündüz'),
-    (2, 'Emre D.', 'emre', '5fa9c38d6ee7c1e270534f727ae2452d$a536aa32908bb6ad9750df7e9de0c0e02fa042f21ca80d6a09e3a4272fbf0127', '153', 'Gündüz');
+INSERT INTO hemsire (id, ad_soyad, kullanici_adi, sifre_hash, dahili, vardiya, rol) VALUES
+    (1, 'Selin Y.', 'selin', '8c354ace7f8bd734b2d7f803cb52b198$25aada42b0af976f78b1ee7ecd6b42a90e6791db6d18a3183121c73c6a578eea', '152', 'Gündüz', 'yonetici'),
+    (2, 'Emre D.', 'emre', '5fa9c38d6ee7c1e270534f727ae2452d$a536aa32908bb6ad9750df7e9de0c0e02fa042f21ca80d6a09e3a4272fbf0127', '153', 'Gündüz', 'hemsire');
 
 -- yatak (6 kayıt)
 INSERT INTO yatak (id, oda_no, yatak_no, sensor_id, hemsire_id) VALUES

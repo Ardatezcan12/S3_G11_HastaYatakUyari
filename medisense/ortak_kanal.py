@@ -6,7 +6,7 @@ mesajını alır. Kanal adı depoda olduğu için yalnızca örnek veriler gönd
 mesajda hasta adı yoktur, yalnızca yatak anahtarı ("201A") ve hemşire adı bulunur.
 
 Mesaj (düz metin olarak JSON):
-    {"v": 1, "tur": "ac" | "kapat", "yatak": "201A", "kim": "Selin Y.", "gonderen": "<id>"}
+    {"v": 1, "tur": "ac" | "kapat" | "kritik", "yatak": "201A", "kim": "Selin Y.", "gonderen": "<id>"}
 
 Her uygulama açılışta rastgele bir gönderen kimliği alır ve kendi mesajlarını yok sayar.
 Kanal kapatılmak istenirse MEDISENSE_KANAL=kapali ortam değişkeni verilir.
@@ -25,7 +25,9 @@ VARSAYILAN_KONU = "medisense-s3g11-771bf1ebaaac"
 KAPALI = "kapali"
 
 MESAJ_SURUMU = 1
-TURLER = ("ac", "kapat")
+# ac: uyarı açıldı, kapat: müdahale edildi,
+# kritik: uyarı kritik süreyi aştı ve hâlâ müdahale yok (PLAN.md 4b, diğer hemşirelere çağrı).
+TURLER = ("ac", "kapat", "kritik")
 
 # Dinleme bağlantısı koparsa bu aralıkla yeniden denenir.
 YENIDEN_DENEME_SN = 3.0

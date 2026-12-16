@@ -34,13 +34,13 @@ class GeciciVeritabaniTesti(unittest.TestCase):
 
 class SemaVeBaglantiTestleri(GeciciVeritabaniTesti):
 
-    def test_dort_tablo_olusur(self):
+    def test_bes_tablo_olusur(self):
         with self.db._baglan() as baglanti:
             satirlar = baglanti.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             ).fetchall()
         tablolar = {satir["name"] for satir in satirlar}
-        self.assertEqual(tablolar, {"hemsire", "yatak", "hasta", "uyari"})
+        self.assertEqual(tablolar, {"hemsire", "yatak", "hasta", "uyari", "ayar"})
 
     def test_foreign_key_her_baglantida_acik(self):
         # İki ayrı bağlantıda da açık olmalı.
@@ -330,6 +330,20 @@ class HastaTestleri(GeciciVeritabaniTesti):
                 (hasta_id, yatak_id, "2026-12-16T10:00:00"),
             )
 
+    def test_bekleyen_uyarisi_olan_hastanin_yatagi_degismez(self):
+        hasta = Hasta("Deniz A.", yatak_id=self.yatak_a)
+        self.db.hasta_ekle(hasta)
+        self.bekleyen_uyari_ekle(hasta.id, self.yatak_a)
+        hasta.yatak_id = self.yatak_b
+        with self.assertRaises(ValueError):
+            self.db.hasta_guncelle(hasta)
+        hasta.yatak_id = self.yatak_a
+        hasta.risk_seviyesi = "yuksek"  # yatak aynı kaldıkça diğer bilgiler güncellenir
+        self.assertTrue(self.db.hasta_guncelle(hasta))
+        hasta.taburcu_tarihi = "2026-12-16T12:00:00"
+        with self.assertRaises(ValueError):
+            self.db.hasta_guncelle(hasta)
+
     def test_ekle_ve_getir(self):
         hasta = Hasta("Deniz A.", yatak_id=self.yatak_a, risk_seviyesi="yuksek")
         hasta_id = self.db.hasta_ekle(hasta)
@@ -521,6 +535,14 @@ class UyariTestleri(GeciciVeritabaniTesti):
         with self.assertRaises(ValueError):
             self.db.sonuc_kaydet(uyari_id, "diger", not_metni="x" * 201)
 
+    def test_diger_secilince_not_zorunlu(self):
+        uyari_id = self.kapali_uyari()
+        for not_metni in (None, "", "   "):
+            with self.assertRaises(ValueError):
+                self.db.sonuc_kaydet(uyari_id, "diger", not_metni=not_metni)
+        self.assertTrue(self.db.sonuc_kaydet(uyari_id, "diger", not_metni="Pencereyi açmak istedi"))
+        self.assertTrue(self.db.sonuc_kaydet(uyari_id, "tuvalet"))  # diğer sonuçlarda not isteğe bağlı
+
     def test_gecmis_en_yeni_ustte(self):
         ilk = self.kapali_uyari()
         ikinci = self.db.uyari_olustur(self.dolu_yatak, zaman="2026-12-16T11:00:00")
@@ -528,6 +550,93 @@ class UyariTestleri(GeciciVeritabaniTesti):
         self.db.uyari_olustur(self.dolu_yatak)  # bekleyen, geçmişte görünmez
         self.assertEqual([u["id"] for u in self.db.uyari_gecmisi()], [ikinci, ilk])
         self.assertEqual(len(self.db.uyari_gecmisi(limit=1)), 1)
+
+
+class RolTestleri(GeciciVeritabaniTesti):
+    """Hemşire / yönetici rolü (PLAN.md 10)."""
+
+    def test_ilk_hemsire_yonetici_sonrakiler_hemsire(self):
+        selin = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "a")
+        emre = self.db.hemsire_ekle(Hemsire("Emre D.", "emre"), "b")
+        self.assertEqual(self.db.hemsire_getir(selin).rol, "yonetici")
+        self.assertEqual(self.db.hemsire_getir(emre).rol, "hemsire")
+        self.assertTrue(self.db.hemsire_getir(selin).yonetici_mi())
+        self.assertEqual(self.db.giris_dogrula("emre", "b").rol, "hemsire")
+
+    def test_gecersiz_rol(self):
+        with self.assertRaises(ValueError):
+            Hemsire("Ali V.", "ali", rol="sef")
+
+    def test_rol_degistirilebilir(self):
+        self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "a")
+        emre_id = self.db.hemsire_ekle(Hemsire("Emre D.", "emre"), "b")
+        emre = self.db.hemsire_getir(emre_id)
+        emre.rol = "yonetici"
+        self.assertTrue(self.db.hemsire_guncelle(emre))
+        self.assertEqual(self.db.hemsire_getir(emre_id).rol, "yonetici")
+
+    def test_son_yonetici_hemsireye_dusurulemez(self):
+        selin_id = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "a")
+        self.db.hemsire_ekle(Hemsire("Emre D.", "emre"), "b")
+        selin = self.db.hemsire_getir(selin_id)
+        selin.rol = "hemsire"
+        with self.assertRaises(ValueError):
+            self.db.hemsire_guncelle(selin)
+        self.assertEqual(self.db.hemsire_getir(selin_id).rol, "yonetici")  # geri alındı
+
+    def test_son_yonetici_silinemez_ama_tek_kalan_silinebilir(self):
+        selin_id = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "a")
+        emre_id = self.db.hemsire_ekle(Hemsire("Emre D.", "emre"), "b")
+        with self.assertRaises(ValueError):
+            self.db.hemsire_sil(selin_id)
+        self.assertIsNotNone(self.db.hemsire_getir(selin_id))
+        self.assertTrue(self.db.hemsire_sil(emre_id))
+        self.assertTrue(self.db.hemsire_sil(selin_id))  # başka hemşire kalmadı
+
+    def test_rol_sutunu_olmayan_eski_veritabani_guncellenir(self):
+        eski = Path(self.klasor.name) / "eski.db"
+        baglanti = sqlite3.connect(eski)
+        with baglanti:
+            baglanti.execute(
+                "CREATE TABLE hemsire (id INTEGER PRIMARY KEY, ad_soyad TEXT NOT NULL, "
+                "kullanici_adi TEXT NOT NULL UNIQUE, sifre_hash TEXT NOT NULL, dahili TEXT, vardiya TEXT)")
+            baglanti.execute("INSERT INTO hemsire VALUES (1, 'Selin Y.', 'selin', ?, NULL, NULL)",
+                             (sifre_hashle("a"),))
+            baglanti.execute("INSERT INTO hemsire VALUES (2, 'Emre D.', 'emre', ?, NULL, NULL)",
+                             (sifre_hashle("b"),))
+        baglanti.close()
+        db = Veritabani(eski)
+        self.assertEqual([h.rol for h in db.hemsireleri_listele()], ["hemsire", "yonetici"])  # Emre, Selin
+        self.assertIsNotNone(db.giris_dogrula("selin", "a"))  # veriler korunur
+        Veritabani(eski)  # ikinci açılış sorunsuz
+
+
+class AyarTestleri(GeciciVeritabaniTesti):
+    """Müdahale süresi eşiklerinin kalıcı tutulması (PLAN.md 4b)."""
+
+    def test_varsayilan_esikler(self):
+        self.assertEqual(self.db.esikleri_getir(), (15, 45))
+
+    def test_esikler_kalici(self):
+        self.db.esikleri_kaydet(20, 60)
+        self.assertEqual(Veritabani(self.db_yolu).esikleri_getir(), (20, 60))
+        self.db.esikleri_kaydet(10, 30)  # güncelleme yeni satır açmaz
+        self.assertEqual(self.db.esikleri_getir(), (10, 30))
+
+    def test_gecersiz_esikler(self):
+        for hizli, kritik in [(45, 45), (50, 40), (4, 45), (15, 301), ("15", 45), (15.5, 45)]:
+            with self.assertRaises(ValueError, msg=(hizli, kritik)):
+                self.db.esikleri_kaydet(hizli, kritik)
+        self.assertEqual(self.db.esikleri_getir(), (15, 45))
+
+    def test_bozuk_kayitta_varsayilan(self):
+        self.db.ayar_kaydet("hizli_sn", "abc")
+        self.assertEqual(self.db.esikleri_getir(), (15, 45))
+
+    def test_genel_ayar(self):
+        self.assertIsNone(self.db.ayar_getir("yok"))
+        self.db.ayar_kaydet("tema", "acik")
+        self.assertEqual(self.db.ayar_getir("tema"), "acik")
 
 
 class ThreadTestleri(GeciciVeritabaniTesti):
