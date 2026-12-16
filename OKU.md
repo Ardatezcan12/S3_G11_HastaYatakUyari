@@ -2,9 +2,9 @@
 
 > **Kendi görevlerin için [GOREVLER.md](GOREVLER.md) dosyasına bak.** Ayrıntılar ve açık kararlar PLAN.md'de.
 >
-> **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Python–arayüz köprüsü ve ortak sınıf iskeleti 15 Aralık'ta kesinleşmeli.
+> **Önce PLAN.md'yi okuyun.** Planda eksik kalan noktalar ve ekipçe verilmesi gereken kararlar orada. Python–arayüz köprüsü QWebChannel olarak kesinleşti. Ortak sınıf iskeleti hâlâ kabul bekliyor (PLAN madde 2).
 
-PySide6 penceresi arayüz denemesidir. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin. Örnek kayıtlar kalıcı değildir. Kullanıcı doğrulaması ve kalıcı kayıt yoktur.
+Kurulum, çalıştırma ve demo girişleri için [README.md](README.md) dosyasına bakın. PySide6 penceresi SQLite veritabanına bağlıdır: giriş parolayla yapılır, hasta, hemşire, uyarı ve müdahale kayıtları kalıcıdır. [Arduino yazılımı ve seri bağlantı testi](arduino/README.md) ayrı çalışır. Teslim ZIP’i değildir. Gerçek hasta verisi girmeyin.
 
 ## Tarayıcıda 201/A yakınlık testi
 
@@ -17,12 +17,9 @@ Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Esk
 
 ## Windows ve PyCharm
 
-Klasörü açın. Python 3.12 ile sanal ortam oluşturun. PyCharm terminalinde aşağıdaki iki komutu sırayla çalıştırın.
+En kolayı `baslat.bat` dosyasına çift tıklamaktır. Python 3.14 gerekir. İlk açılışta sanal ortamı kurar ve örnek verileri ekler. PyCharm ile elle çalıştırma adımları [README.md](README.md) dosyasında.
 
-    python -m pip install -r requirements.txt
-    python main.py
-
-Canlı takip ekranı açılır. Sol alttaki Giriş ekranı düğmesi örnek oturumu gösterir. Ses seviyesini kontrol edip Uyarıyı dene düğmesine basın. 201 / A kartı ve zemin renk değiştirir. Müdahale edildi düğmesi uyarıyı ve sesi durdurur. Ayarlar'dan hareketi azaltabilir ve sesi kapatabilirsiniz.
+Önce giriş penceresi açılır. Demo kullanıcıları `selin` ve `emre`, parola `demo1234`. Giriş yapınca canlı takip ekranı açılır. 201/A yatağında müdahale bekleyen örnek uyarı ekrana gelir. Ses seviyesini kontrol edip Uyarıyı dene düğmesine basın. 201 / A kartı ve zemin renk değiştirir. Müdahale edildi düğmesi uyarıyı ve sesi durdurur. Ayarlar'dan hareketi azaltabilir ve sesi kapatabilirsiniz.
 
 ## Önerilen iş bölümü
 
@@ -62,6 +59,6 @@ OpenAI ChatGPT/Codex ile arayüz prototipi, Blender ile yatak görseli, örnek e
 
 ## Arayüzü deneme
 
-MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Python sürümü aynı yerel dosyayı PySide6 Qt WebEngine penceresinde gösterir. Başlangıçta her ikisi de örnek verileri kullanır. Tarayıcıda isteğe bağlı seri bağlantı bulunur.
+MediSense.html dosyası çevrimdışı çalışır. Bu dosyayı Chrome veya Edge ile doğrudan açabilirsiniz. Tarayıcıda Python köprüsü olmadığı için sayfa yerleşik örnek verilerle çalışır ve hiçbir şey kaydetmez. Python sürümü aynı dosyayı PySide6 Qt WebEngine penceresinde gösterir. Veriler QWebChannel köprüsüyle (`medisense/kopru.py`) veritabanından gelir. Tarayıcıda isteğe bağlı seri bağlantı bulunur.
 
-Tüm servis görünümü başlangıçta açıktır. Hastalarım, canlı takipte Selin Y. adına atanmış üç hastayı gösterir. Kat planında diğer yataklar soluk görünür. Bir yatağa tıklayarak bilgi penceresini açabilirsiniz. Sağ üstteki düğmeyle tema değişir. 201/A yatağında alarmı deneyin ve Müdahale edildi ile kapatın.
+Tüm servis görünümü başlangıçta açıktır. Hastalarım, canlı takipte giriş yapan hemşirenin sorumlu olduğu yatakları gösterir: `selin` ile dört yatak (203/A boş), `emre` ile iki yatak. Tarayıcıda açılan sayfada Selin Y. görünür. Kat planında diğer yataklar soluk görünür. Bir yatağa tıklayarak bilgi penceresini açabilirsiniz. Sağ üstteki düğmeyle tema değişir. 201/A yatağında alarmı deneyin ve Müdahale edildi ile kapatın.

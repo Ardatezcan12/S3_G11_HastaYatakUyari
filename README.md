@@ -1,0 +1,108 @@
+# MediSense | Hasta yatak uyarı sistemi
+
+MBP 207 · S3 G11 dönem projesi. Yataktan kalkan hastayı HC-SR04 ultrasonik sensörle algılar, hemşireyi ekranda ve Arduino üzerindeki LED ve buzzer ile uyarır, müdahale süresini ve sonucunu kaydeder.
+
+> Bu bir ders projesidir. **Gerçek hasta bilgisi girmeyin.** Veritabanındaki bütün kayıtlar uydurmadır.
+
+Ekip içi plan ve görevler: [OKU.md](OKU.md) · [PLAN.md](PLAN.md) · [GOREVLER.md](GOREVLER.md)
+
+## Gereksinimler
+
+- Windows 10 veya 11
+- Python 3.14 (`py -3.14` komutuyla açılabilmeli)
+- İnternet bağlantısı (yalnızca ilk kurulumda paketleri indirmek için)
+- İsteğe bağlı: Arduino UNO, HC-SR04 sensör, LED ve buzzer ([kurulum](arduino/README.md))
+
+Python paketleri `requirements.txt` dosyasında: PySide6 (arayüz penceresi) ve pyserial (Arduino seri bağlantısı).
+
+## Çalıştırma: baslat.bat
+
+Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. Dosya sırayla şunları yapar:
+
+1. Sanal ortam yoksa `%LOCALAPPDATA%\MediSense\venv` altında oluşturur ve paketleri kurar. İlk açılış birkaç dakika sürebilir.
+2. Veritabanı yoksa `seed.py` ile örnek verileri ekler.
+3. `main.py` ile uygulamayı açar. Hata olursa pencere kapanmadan mesajı gösterir.
+
+Sanal ortam ve veritabanı bilerek OneDrive dışında tutulur. OneDrive eşitlemesi SQLite dosyasını bozabilir.
+
+### Elle çalıştırma (PyCharm veya terminal)
+
+Proje kökünde:
+
+```powershell
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python seed.py
+.venv\Scripts\python main.py
+```
+
+`seed.py` veritabanını **sıfırlar**: var olan kayıtlar silinir ve örnek veriler yeniden eklenir. Demodan önce temiz başlangıç için kullanılabilir.
+
+## Demo girişleri
+
+Uygulama açılınca giriş penceresi gelir. Giriş yapmadan devam edilemez.
+
+| Kullanıcı adı | Parola | Hemşire | Sorumlu olduğu yataklar |
+|---|---|---|---|
+| `selin` | `demo1234` | Selin Y. (dahili 152) | 201/A, 201/B, 203/A, 203/B |
+| `emre` | `demo1234` | Emre D. (dahili 153) | 202/A, 202/B |
+
+Bunlar demo bilgileridir, gerçek bir parola değildir. Parolalar veritabanında düz metin olarak değil, tuzlu PBKDF2 özeti olarak saklanır. Yanlış girişte yalnızca "Kullanıcı adı veya parola hatalı" mesajı görünür.
+
+Örnek veride 201/A yatağında müdahale bekleyen bir uyarı vardır. Uygulama açılınca bu uyarı ekrana gelir. **Müdahale edildi** ile kapatılır, ardından gelen "Ne oldu?" penceresi doldurulur ya da sonraya bırakılır.
+
+## Veritabanı
+
+- Dosya: `%LOCALAPPDATA%\MediSense\hastane.db`. Başka bir yol için `MEDISENSE_DB` ortam değişkeni kullanılır.
+- Şema: [sql/sema.sql](sql/sema.sql). Tablolar: `hemsire`, `yatak`, `hasta`, `uyari`.
+- Örnek veri: [sql/ornek_veri.sql](sql/ornek_veri.sql). Tabloların, kuralların ve örnek sorguların açıklaması: [docs/SQL_belgesi.md](docs/SQL_belgesi.md).
+- Bütün sorgular `medisense/kayit.py` içindeki `Veritabani` sınıfındadır. Arayüz veritabanına doğrudan erişmez.
+- Hasta ve hemşire ekleme, düzenleme, silme; giriş; uyarı, müdahale ve sonuç kayıtları kalıcıdır. Uygulama kapatılıp açıldığında kayıtlar ve müdahale bekleyen uyarılar geri gelir.
+
+## Mimari
+
+```
+MediSense.html  (görünüm, JavaScript)
+      │  QWebChannel: "kopru" nesnesi, JSON metinleri
+      ▼
+medisense/kopru.py   Kopru   (arayüzün çağırdığı metotlar)
+      │
+      ▼
+medisense/kayit.py   Veritabani, Hasta, Hemsire   ──▶  SQLite (hastane.db)
+```
+
+- `main.py` pencereyi açar, `Kopru` nesnesini sayfaya bağlar.
+- `Kopru` metotları `{"ok": true, "veri": ...}` ya da `{"ok": false, "mesaj": "..."}` biçiminde JSON döndürür.
+- `MediSense.html` tarayıcıda doğrudan açılırsa köprü olmadığı için yerleşik örnek verilerle çalışır, hiçbir şey kaydetmez.
+- Sensör okuma (`medisense/sensor.py`) ve alarm takibi (`medisense/takip.py`) henüz yazılmadı. Bkz. [GOREVLER.md](GOREVLER.md).
+
+## Testler
+
+```powershell
+.venv\Scripts\python -m unittest discover -s tests -p "test_*.py"
+.venv\Scripts\python tests\arayuz_duman_testi.py
+```
+
+Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunmaz. Duman testi uygulamayı görünmez bir pencerede açıp köprüyü gerçek sayfa üzerinden dener.
+
+## Klasörler
+
+| Yol | İçerik |
+|---|---|
+| `main.py`, `baslat.bat` | Uygulamayı başlatır |
+| `MediSense.html` | Arayüz |
+| `medisense/` | Python paketi (`kayit.py`, `kopru.py`) |
+| `sql/sema.sql` | Veritabanı şeması |
+| `sql/ornek_veri.sql` | Örnek veri, SQL `INSERT` olarak |
+| `seed.py` | Aynı örnek veriyi veritabanına ekleyen betik |
+| `docs/` | [SQL belgesi](docs/SQL_belgesi.md) ve [UML çizimleri](docs/uml/kayit_ve_kopru.md) |
+| `tests/` | Birim ve duman testleri |
+| `arduino/` | Arduino yazılımı, devre şeması ve donanım testi |
+
+## Ekip
+
+| Üye | Bölüm |
+|---|---|
+| Mert Mustafa Arısoy | Sensör okuma, simülasyon, Arduino |
+| Arda Tezcan | Hasta ve hemşire kayıtları, veritabanı, giriş, Python–arayüz köprüsü |
+| Oğuz Kaan Kutal | Yatak atamaları, uyarı ve müdahale süresi |
