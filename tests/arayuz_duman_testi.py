@@ -155,6 +155,10 @@ def adim2_kontrolleri(d, pencere):
         # "Hastalarım" ME'ye göre süzülür: Emre'nin 2 yatağı var
         assert d.js("beds.filter(b => b.nurse === ME).length") == 2
 
+    def profil_karti_giris_yapani_gosterir():
+        assert d.js("$('.profile .who-av').textContent") == "ED"
+        assert d.js("$('.profile .identity').textContent") == "Emre D.Hemşire · Gündüz"
+
     def profil_dugmesi_kullanici_degistirir():
         d.js("document.querySelector('.profile').click(); true")
         assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
@@ -173,6 +177,8 @@ def adim2_kontrolleri(d, pencere):
     d.kontrol("Yanlış parola: hata mesajı, pencere açık, parola temizlendi", yanlis_parola)
     d.kontrol("Boş giriş: aynı hata mesajı", bos_giris)
     d.kontrol("Doğru giriş: pencere kapanıyor, ME ve Python oturumu Emre", dogru_giris)
+    d.kontrol("Profil kartı giriş yapan hemşireyi gösteriyor (ED, Emre D., Gündüz)",
+              profil_karti_giris_yapani_gosterir)
     d.kontrol("Profil düğmesiyle kullanıcı değiştirilebiliyor (Kapat düğmesi var)", profil_dugmesi_kullanici_degistirir)
     d.kontrol("Girişten sonra Esc pencereyi kapatabiliyor", esc_artik_kapatir)
 

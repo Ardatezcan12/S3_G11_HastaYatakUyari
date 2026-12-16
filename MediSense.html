@@ -516,6 +516,9 @@ const svg=(k,s=20)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill=
 const names=["Genel bakış","Canlı takip","Hastalar","Hemşireler","Yataklar","Uyarı geçmişi","Ayarlar"]
 const navIcons=['panel','bed','user','nurse','room','bell','set']
 let ME='Selin Y.'  // Qt penceresinde giriş yapan hemşirenin adıyla değişir
+let VARDIYA='Gündüz'  // giriş yapan hemşirenin vardiyası (profil kartında görünür)
+// Profil kartındaki yuvarlak için baş harfler: 'Selin Y.' -> 'SY'
+const basHarfler=ad=>ad.split(/\s+/).filter(Boolean).map(p=>p[0]).join('').slice(0,2).toLocaleUpperCase('tr')
 
 /* Örnek veriler. Gerçek uygulamada bunlar Python tarafından gelecek. */
 const beds=[
@@ -681,7 +684,7 @@ function rail(){
   root.innerHTML='<div class="navtop">'+'<div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="MediSense"> <defs><linearGradient id="jade" x2=".85" y2="1"><stop stop-color="#14a798"/><stop offset="1" stop-color="#07544f"/></linearGradient></defs> <rect width="64" height="64" rx="18" fill="url(#jade)"/> <path d="M8 40h8l6-22 9 30 8-25 5 17h11" stroke="#fff" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/> <circle cx="51" cy="17" r="5.2" fill="#a3ffdb"/></svg></span><b>MediSense</b></div>'+'<button id="railToggle" aria-label="'+toggleText+'" title="'+toggleText+'" aria-expanded="'+(smallNav.matches?mobileOpen:!compact)+'" aria-controls="links" onclick="menuToggle()">'+toolIcon(toggleIcon)+'<span>'+toggleText+'</span></button></div>'+
   '<div id="links"><div class="navgroup">İZLEME</div>'+item(0)+item(1)+item(5)+
   '<div class="navgroup">YÖNETİM</div>'+item(2)+item(3)+item(4)+
-  '<div class="navbottom">'+item(6)+'<button class="profile" aria-label="Giriş ekranı" title="Giriş ekranı" onclick="mobileOpen=false;rail();login()"><span class="who-av">SY</span><span class="identity">Selin Y.<small>Hemşire · Gündüz</small></span>'+svg('out',17)+'</button></div></div>'
+  '<div class="navbottom">'+item(6)+'<button class="profile" aria-label="Giriş ekranı" title="Giriş ekranı" onclick="mobileOpen=false;rail();login()"><span class="who-av">'+esc(basHarfler(ME))+'</span><span class="identity">'+esc(ME)+'<small>Hemşire'+(VARDIYA?' · '+esc(VARDIYA):'')+'</small></span>'+svg('out',17)+'</button></div></div>'
 }
 function strip(){
   const keys=Object.keys(S.alarms).sort((a,b)=>S.alarms[a].start-S.alarms[b].start)
@@ -1041,6 +1044,7 @@ function girisYap(){
       return
     }
     ME=c.veri.ad_soyad
+    VARDIYA=c.veri.vardiya||''
     girisZorunlu=false
     dlg.close()
     render()
