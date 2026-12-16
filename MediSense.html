@@ -767,7 +767,7 @@ function list(i){
 function settings(){
   const calm=document.body.classList.contains('calm')
   return '<h1>Ayarlar</h1><p class="lede">Değişiklikler bu oturumda geçerlidir.</p><div class="settings">'
-    +'<div class="panel wide"><div><h2>Arduino ve uyarı donanımı</h2>'+testPanel()+''+usbControls()+'<p class="note">Chrome veya Edge’de Arduino portunu seç. Diğer yataklar simülasyondadır. Müdahale sonrası testi ilk adımdan tekrarla.</p></div><img alt="Arduino kartı ve HC-SR04 sensörü" src="'+img.sensor+'"></div>'
+    +'<div class="panel wide"><div><h2>Arduino ve uyarı donanımı</h2>'+testPanel()+''+usbControls()+'<p class="note">'+(kopru?'Arduino’yu USB’ye takıp Arduino bağla’ya bas.':'Chrome veya Edge’de Arduino portunu seç.')+' Diğer yataklar simülasyondadır. Müdahale sonrası testi ilk adımdan tekrarla.</p></div><img alt="Arduino kartı ve HC-SR04 sensörü" src="'+img.sensor+'"></div>'
     +'<div class="panel"><h2>Müdahale süresi hedefleri</h2><p>İlk süreye kadar müdahale hızlı sayılır. İkinci süre aşılınca uyarı kritik olur.</p><div class="inline"><label class="field">Hızlı müdahale<input aria-label="Hızlı müdahale üst sınırı, saniye" type="number" min="5" max="120" value="'+S.fast+'" onchange="setGoal(\'fast\',this.value)"></label><label class="field">Kritik eşik<input aria-label="Kritik eşik, saniye" type="number" min="10" max="300" value="'+S.crit+'" onchange="setGoal(\'crit\',this.value)"></label></div>'
     +'<div class="scale"><div data-lv="fast">Hızlı<small>0–'+S.fast+' sn</small></div><div data-lv="late">Geç<small>'+(S.fast+1)+'–'+S.crit+' sn</small></div><div data-lv="crit">Kritik<small>'+(S.crit+1)+' sn ve üzeri</small></div></div></div>'
     +'<div class="panel"><h2>Uyarı</h2><label class="check"><input type="checkbox" role="switch" '+(S.sound?'checked':'')+' onchange="setAlarmAudio(this.checked)"><span>Bilgisayarda uyarı sesi çal<small>Bu ayar Arduino üzerindeki buzzer ve LED’i etkilemez.</small></span></label>'+reminderMenu()+soundPanel()+'<label class="check motion"><input aria-label="Hareketi azalt" type="checkbox" role="switch" '+(calm?'checked':'')+' onchange="document.body.classList.toggle(\'calm\',this.checked)"><span class="motion-pic" aria-hidden="true"><span class="moving">'+toolIcon('M2 12h4l3-8 5 16 3-8h5')+'</span><span class="paused">'+toolIcon('M8 5v14M16 5v14')+'</span></span><span class="motion-text">Hareketi azalt<small>Animasyonları durdurur. Uyarılar sabit renkte kalır.</small></span></label></div></div>'
@@ -819,6 +819,10 @@ function paintUsb(){
   document.querySelectorAll('[data-reading]').forEach(el=>el.textContent=value)
 }
 async function alarmCommand(on){
+  if(usb.port?.kopru){
+    if(usb.mode==='serial')kopru.arduino_alarm(on,metin=>{if(!JSON.parse(metin).ok)toast('Arduino komutu gönderilemedi','crit')})
+    return
+  }
   if(usb.mode!=='serial'||!usb.port?.writable)return
   let writer
   try{
@@ -862,8 +866,39 @@ function usbSample(line){
   }
   paintUsb()
 }
+// Qt penceresinde Web Serial yoktur; port Python köprüsüyle açılır (kopru.arduino_bagla).
+// Ölçümler kopru.arduino_olcum sinyaliyle gelir ve tarayıcıdaki gibi usbSample'a verilir.
+function arduinoOlcumu(cm){
+  if(usb.port?.kopru)usbSample('D,'+(cm<0?-1:cm))
+}
+function toggleUsbKopru(){
+  if(usb.port){
+    if(S.alarms['201A']?.sensor){toast('Önce 201/A uyarısına müdahale et.','crit');return}
+    clearInterval(usb.watch)
+    kopru.arduino_kes(()=>{})
+    Object.assign(usb,{port:null,busy:false,cm:null,mode:'',status:'Simülasyon'})
+    render();return
+  }
+  if(S.alarms['201A']&&!S.alarms['201A'].sensor){toast('Önce 201/A deneme uyarısını kapat.','crit');return}
+  prepareChime()
+  usb.busy=true;usb.status='Bağlanıyor';render()
+  kopru.arduino_bagla('',metin=>{
+    const c=JSON.parse(metin)
+    usb.busy=false
+    if(!c.ok){usb.status=c.mesaj;render();return}
+    Object.assign(usb,{port:{kopru:true,ad:c.veri.port},status:'Veri bekleniyor',cm:null,mode:'',last:Date.now(),armed:false})
+    resetWindow()
+    usb.watch=setInterval(()=>{
+      if(Date.now()-usb.last>3000){
+        usb.cm=null;usb.status='Sensör verisi yok';restartTest();paintUsb()
+      }
+    },500)
+    render()
+  })
+}
 async function toggleUsb(){
   if(usb.busy)return
+  if(kopru){toggleUsbKopru();return}
   if(usb.reader){
     if(usb.mode==='serial'&&S.alarms['201A']?.sensor){toast('Önce 201/A uyarısına müdahale et.','crit');return}
     usb.stop=true
@@ -1290,6 +1325,7 @@ dlg.addEventListener('cancel',e=>{if(girisZorunlu)e.preventDefault()})
 if(typeof qt!=='undefined'&&qt.webChannelTransport&&typeof QWebChannel==='function'){
   new QWebChannel(qt.webChannelTransport,kanal=>{
     kopru=kanal.objects.kopru
+    kopru.arduino_olcum.connect(arduinoOlcumu)
     girisZorunlu=true
     login()
   })

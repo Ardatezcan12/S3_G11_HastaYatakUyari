@@ -7,6 +7,7 @@ import importlib.util
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -16,7 +17,9 @@ from medisense.kayit import Hasta, Hemsire, Veritabani  # noqa: E402
 
 PYSIDE_VAR = importlib.util.find_spec("PySide6") is not None
 if PYSIDE_VAR:
-    from medisense.kopru import GIRIS_GEREKLI, HATALI_GIRIS, Kopru  # noqa: E402
+    from medisense.kopru import (  # noqa: E402
+        ARDUINO_ACILAMADI, ARDUINO_BAGLI_DEGIL, GIRIS_GEREKLI, HATALI_GIRIS, Kopru,
+    )
 
 
 def cevap(metin):
@@ -293,6 +296,109 @@ class KopruUyariZinciriTestleri(unittest.TestCase):
         # boş yaralanma ve not None sayılır (düşme dışı sonuçta hata vermez)
         self.assertTrue(cevap(self.kopru.sonuc_kaydet(uyari_id, json.dumps(
             {"sonuc": "su", "yaralanma": "", "hekime_bildirildi": False, "not_metni": ""})))["ok"])
+
+
+class SahteSeriPort:
+    """pyserial.Serial yerine geçer: okunacak satırlar listeden gelir, yazılanlar saklanır."""
+
+    def __init__(self, satirlar=()):
+        self.satirlar = list(satirlar)
+        self.yazilanlar = []
+        self.kapandi = False
+
+    def readline(self):
+        if self.satirlar:
+            return (self.satirlar.pop(0) + "\n").encode("ascii")
+        time.sleep(0.01)
+        return b""
+
+    def write(self, veri):
+        self.yazilanlar.append(veri.decode("ascii").strip())
+
+    def flush(self):
+        pass
+
+    def close(self):
+        self.kapandi = True
+
+
+def bekle(kosul, sure=2.0):
+    """Okuma thread'i işini bitirene kadar en fazla `sure` saniye bekler.
+
+    Sinyal okuma thread'inden yayınlandığı için Qt onu ana thread'in olay
+    döngüsüyle iletir; bu yüzden beklerken olaylar işlenir.
+    """
+    from PySide6.QtCore import QCoreApplication
+    uygulama = QCoreApplication.instance() or QCoreApplication([])
+    bitis = time.monotonic() + sure
+    while time.monotonic() < bitis:
+        uygulama.processEvents()
+        if kosul():
+            return True
+        time.sleep(0.01)
+    return kosul()
+
+
+@unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
+class KopruArduinoTestleri(unittest.TestCase):
+    """Arduino'nun köprü üzerinden bağlanması (sahte seri portla)."""
+
+    def setUp(self):
+        self.klasor = tempfile.TemporaryDirectory()
+        self.db = Veritabani(Path(self.klasor.name) / "test.db")
+        self.port = SahteSeriPort(["H", "D,12.5", "D,-1", "D,80"])
+        self.kopru = Kopru(self.db, seri_ac=lambda ad, hiz: self.port)
+        self.olcumler = []
+        self.kopru.arduino_olcum.connect(self.olcumler.append)
+
+    def tearDown(self):
+        self.kopru.arduino_kes()
+        self.klasor.cleanup()
+
+    def test_olcumler_sinyalle_gelir(self):
+        c = cevap(self.kopru.arduino_bagla("TEST"))
+        self.assertTrue(c["ok"])
+        self.assertEqual(c["veri"], {"port": "TEST"})
+        self.assertTrue(bekle(lambda: len(self.olcumler) == 3))
+        # Geçersiz ölçüm -1 olarak iletilir, kalp atışı (H) iletilmez.
+        self.assertEqual(self.olcumler, [12.5, -1.0, 80.0])
+
+    def test_ikinci_bagla_ayni_baglantiyi_kullanir(self):
+        self.kopru.arduino_bagla("TEST")
+        c = cevap(self.kopru.arduino_bagla("BASKA"))
+        self.assertEqual(c["veri"], {"port": "TEST"})
+
+    def test_port_acilamazsa_hata(self):
+        def ac(ad, hiz):
+            raise OSError("meşgul")
+        kopru = Kopru(self.db, seri_ac=ac)
+        self.assertEqual(cevap(kopru.arduino_bagla("TEST")),
+                         {"ok": False, "mesaj": ARDUINO_ACILAMADI})
+
+    def test_alarm_komutlari_karta_gider(self):
+        self.kopru.arduino_bagla("TEST")
+        self.assertTrue(cevap(self.kopru.arduino_alarm(True))["ok"])
+        self.assertTrue(cevap(self.kopru.arduino_alarm(False))["ok"])
+        self.assertEqual(self.port.yazilanlar[-2:], ["A1", "A0"])
+
+    def test_bagli_degilken_alarm_hata(self):
+        self.assertEqual(cevap(self.kopru.arduino_alarm(True)),
+                         {"ok": False, "mesaj": ARDUINO_BAGLI_DEGIL})
+
+    def test_kart_yeniden_baslayinca_acik_alarm_tekrar_gonderilir(self):
+        self.port.satirlar = []  # kart henüz satır göndermedi
+        self.kopru.arduino_bagla("TEST")
+        self.kopru.arduino_alarm(True)
+        self.port.satirlar.append("H")  # kartın ilk satırı
+        self.assertTrue(bekle(lambda: self.port.yazilanlar.count("A1") == 2))
+
+    def test_kes_alarmi_kapatir_ve_portu_birakir(self):
+        self.kopru.arduino_bagla("TEST")
+        self.kopru.arduino_alarm(True)
+        self.assertTrue(cevap(self.kopru.arduino_kes())["ok"])
+        self.assertEqual(self.port.yazilanlar[-1], "A0")
+        self.assertTrue(self.port.kapandi)
+        self.assertEqual(cevap(self.kopru.arduino_alarm(True))["mesaj"], ARDUINO_BAGLI_DEGIL)
 
 
 if __name__ == "__main__":
