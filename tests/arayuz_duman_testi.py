@@ -84,15 +84,25 @@ class ArayuzDenetci:
 # Kontroller
 # ----------------------------------------------------------------------
 
-def kopru_cagir(d, cagri):
-    """Sayfada yeni bir kanal açıp kopru.<cagri> çağırır, JSON cevabı sözlük olarak döndürür.
+def kopru_cagir(d, metot, *argumanlar):
+    """Sayfanın kendi kopru nesnesiyle kopru.<metot>(argumanlar) çağırır, cevabı sözlük döndürür.
 
-    Örnek: kopru_cagir(d, "giris('selin', 'demo1234')")
+    Sayfada ikinci bir QWebChannel açılmaz; açılırsa sayfanın kendi kanalının
+    mesajlarını devralır ve arayüz cevap alamaz.
+    Örnek: kopru_cagir(d, "giris", "selin", "demo1234")
     """
-    d.js("window.__dt = undefined; new QWebChannel(qt.webChannelTransport, function (ch) {"
-         " ch.objects.kopru." + cagri.rstrip(")") + (", " if not cagri.endswith("()") else "")
-         + "function (r) { window.__dt = r; }); }); true")
+    d.bekle("kopru !== null")
+    args = "".join(json.dumps(a) + ", " for a in argumanlar)
+    d.js("window.__dt = undefined; kopru." + metot + "(" + args
+         + "function (r) { window.__dt = r; }); true")
     return json.loads(d.bekle("window.__dt"))
+
+
+def giris_formu_doldur(d, kullanici, sifre):
+    """Giriş penceresindeki alanları doldurup "Giriş yap" düğmesine basar."""
+    d.js("$('#girisKullanici').value = " + json.dumps(kullanici) + ";"
+         " $('#girisSifre').value = " + json.dumps(sifre) + ";"
+         " $('#girisDugme').click(); true")
 
 
 def adim1_kontrolleri(d):
@@ -102,23 +112,69 @@ def adim1_kontrolleri(d):
     def tasiyici_var():
         assert d.js("typeof qt !== 'undefined' && !!qt.webChannelTransport") is True
 
-    def dogru_giris():
-        cevap = kopru_cagir(d, "giris('selin', 'demo1234')")
-        assert cevap["ok"] and cevap["veri"]["ad_soyad"] == "Selin Y.", cevap
-
     def yanlis_giris():
-        cevap = kopru_cagir(d, "giris('selin', 'yanlis')")
+        cevap = kopru_cagir(d, "giris", "selin", "yanlis")
         assert not cevap["ok"] and cevap["mesaj"] == "Kullanıcı adı veya parola hatalı.", cevap
 
     def baslangic_verisi():
-        veri = kopru_cagir(d, "baslangic_verisi()")["veri"]
+        veri = kopru_cagir(d, "baslangic_verisi")["veri"]
         assert len(veri["hastalar"]) == 5 and len(veri["bekleyen_uyarilar"]) == 1, veri
 
     d.kontrol("qwebchannel.js sayfaya yüklendi", qwebchannel_yuklendi)
     d.kontrol("Qt taşıyıcısı (qt.webChannelTransport) var", tasiyici_var)
-    d.kontrol("JS'ten kopru.giris doğru bilgiyle çalışıyor", dogru_giris)
     d.kontrol("JS'ten kopru.giris yanlış bilgiye hata veriyor", yanlis_giris)
     d.kontrol("JS'ten kopru.baslangic_verisi örnek verileri getiriyor", baslangic_verisi)
+
+
+def adim2_kontrolleri(d, pencere):
+    hata_metni = "$('#girisHata').textContent"
+
+    def acilista_giris_zorunlu():
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        assert d.js("!!document.querySelector('#dlg button[type=button]')") is False, "Kapat düğmesi var"
+        # Esc (cancel olayı) engellenmeli: dispatchEvent false döner
+        assert d.js("dlg.dispatchEvent(new Event('cancel', {cancelable: true}))") is False
+
+    def yanlis_parola():
+        giris_formu_doldur(d, "selin", "yanlis")
+        assert d.bekle(hata_metni) == "Kullanıcı adı veya parola hatalı."
+        assert d.js("dlg.open") is True
+        assert d.js("$('#girisSifre').value") == ""
+
+    def bos_giris():
+        d.js(hata_metni + " = ''; true")
+        giris_formu_doldur(d, "", "")
+        assert d.bekle(hata_metni) == "Kullanıcı adı veya parola hatalı."
+        assert d.js("dlg.open") is True
+
+    def dogru_giris():
+        giris_formu_doldur(d, "emre", "demo1234")
+        assert d.bekle("!dlg.open")
+        assert d.js("ME") == "Emre D."
+        assert pencere.kopru.aktif_hemsire.kullanici_adi == "emre"
+        # "Hastalarım" ME'ye göre süzülür: Emre'nin 2 yatağı var
+        assert d.js("beds.filter(b => b.nurse === ME).length") == 2
+
+    def profil_dugmesi_kullanici_degistirir():
+        d.js("document.querySelector('.profile').click(); true")
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        assert d.js("!!document.querySelector('#dlg button[type=button]')") is True, "Kapat düğmesi yok"
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open")
+        assert d.js("ME") == "Selin Y."
+        assert pencere.kopru.aktif_hemsire.kullanici_adi == "selin"
+
+    def esc_artik_kapatir():
+        d.js("login(); true")
+        assert d.js("dlg.dispatchEvent(new Event('cancel', {cancelable: true}))") is True
+        d.js("dlg.close(); true")
+
+    d.kontrol("Açılışta giriş penceresi açılıyor, kapatılamıyor", acilista_giris_zorunlu)
+    d.kontrol("Yanlış parola: hata mesajı, pencere açık, parola temizlendi", yanlis_parola)
+    d.kontrol("Boş giriş: aynı hata mesajı", bos_giris)
+    d.kontrol("Doğru giriş: pencere kapanıyor, ME ve Python oturumu Emre", dogru_giris)
+    d.kontrol("Profil düğmesiyle kullanıcı değiştirilebiliyor (Kapat düğmesi var)", profil_dugmesi_kullanici_degistirir)
+    d.kontrol("Girişten sonra Esc pencereyi kapatabiliyor", esc_artik_kapatir)
 
 
 def main():
@@ -133,6 +189,8 @@ def main():
 
         print("Adım 1: köprü")
         adim1_kontrolleri(d)
+        print("Adım 2: giriş")
+        adim2_kontrolleri(d, pencere)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()

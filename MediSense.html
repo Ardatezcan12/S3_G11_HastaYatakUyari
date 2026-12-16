@@ -515,7 +515,7 @@ const icons={
 const svg=(k,s=20)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
 const names=["Genel bakış","Canlı takip","Hastalar","Hemşireler","Yataklar","Uyarı geçmişi","Ayarlar"]
 const navIcons=['panel','bed','user','nurse','room','bell','set']
-const ME='Selin Y.'
+let ME='Selin Y.'  // Qt penceresinde giriş yapan hemşirenin adıyla değişir
 
 /* Örnek veriler. Gerçek uygulamada bunlar Python tarafından gelecek. */
 const beds=[
@@ -1009,10 +1009,42 @@ function edit(j,del=false){
 }
 
 function login(){
-  dlg.innerHTML='<img alt="" src="'+img.shield+'" style="width:96px"><h2 style="text-align:center">Hemşire girişi</h2>'
-    +'<label class="field">Kullanıcı adı<input value="selin.demo" autocomplete="off"></label><label class="field">Parola<input type="password" placeholder="Demoda boş bırakın"></label>'
-    +'<p class="note">Gerçek bilgi girmeyin. Bu bir demodur.</p><div class="actions"><button onclick="dlg.close()">Kapat</button><button class="btn-main" onclick="dlg.close()">Demo oturumunu aç</button></div>'
+  // Tarayıcıda açıldıysa (köprü yok) eski demo penceresi gösterilir.
+  if(!kopru){
+    dlg.innerHTML='<img alt="" src="'+img.shield+'" style="width:96px"><h2 style="text-align:center">Hemşire girişi</h2>'
+      +'<label class="field">Kullanıcı adı<input value="selin.demo" autocomplete="off"></label><label class="field">Parola<input type="password" placeholder="Demoda boş bırakın"></label>'
+      +'<p class="note">Gerçek bilgi girmeyin. Bu bir demodur.</p><div class="actions"><button onclick="dlg.close()">Kapat</button><button class="btn-main" onclick="dlg.close()">Demo oturumunu aç</button></div>'
+    dlg.showModal()
+    return
+  }
+  // Qt penceresi: bilgiler Python'daki Kopru.giris ile doğrulanır.
+  // Açılışta giriş zorunludur (girisZorunlu); o sırada Kapat düğmesi yoktur ve Esc çalışmaz.
+  dlg.innerHTML='<form onsubmit="girisYap();return false"><img alt="" src="'+img.shield+'" style="width:96px"><h2 style="text-align:center">Hemşire girişi</h2>'
+    +'<label class="field">Kullanıcı adı<input id="girisKullanici" value="selin" autocomplete="off"></label>'
+    +'<label class="field">Parola<input id="girisSifre" type="password" autocomplete="off"></label>'
+    +'<p class="note" id="girisHata" role="alert" style="color:var(--red)"></p>'
+    +'<div class="actions">'+(girisZorunlu?'':'<button type="button" onclick="dlg.close()">Kapat</button>')
+    +'<button type="submit" class="btn-main" id="girisDugme">Giriş yap</button></div></form>'
   dlg.showModal()
+  $('#girisSifre').focus()
+}
+function girisYap(){
+  const dugme=$('#girisDugme'),hata=$('#girisHata')
+  dugme.disabled=true;hata.textContent=''
+  kopru.giris($('#girisKullanici').value,$('#girisSifre').value,metin=>{
+    const c=JSON.parse(metin)
+    dugme.disabled=false
+    if(!c.ok){
+      // Hangisinin yanlış olduğu söylenmez: "Kullanıcı adı veya parola hatalı."
+      hata.textContent=c.mesaj
+      $('#girisSifre').value='';$('#girisSifre').focus()
+      return
+    }
+    ME=c.veri.ad_soyad
+    girisZorunlu=false
+    dlg.close()
+    render()
+  })
 }
 
 function toggleTheme(){
@@ -1092,6 +1124,18 @@ function entrance(){
   const id=[S.page,S.plan,S.mine].join('/')
   view.classList.toggle('enter',id!==lastView&&!Object.keys(S.alarms).length)
   lastView=id
+}
+
+// Python köprüsü (QWebChannel). Yalnızca Qt penceresinde vardır; tarayıcıda kopru null kalır
+// ve sayfa örnek verilerle çalışır.
+let kopru=null,girisZorunlu=false
+dlg.addEventListener('cancel',e=>{if(girisZorunlu)e.preventDefault()})
+if(typeof qt!=='undefined'&&qt.webChannelTransport&&typeof QWebChannel==='function'){
+  new QWebChannel(qt.webChannelTransport,kanal=>{
+    kopru=kanal.objects.kopru
+    girisZorunlu=true
+    login()
+  })
 }
 
 syncTools()
