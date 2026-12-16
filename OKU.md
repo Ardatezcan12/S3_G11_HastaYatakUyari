@@ -15,6 +15,16 @@ Kurulum, çalıştırma ve demo girişleri için [README.md](README.md) dosyası
 
 Tarayıcı, depodaki Arduino yazılımına A1 ve A0 komutlarını gönderir. Eski yakınlık demosunun yankı süresi ve LED bilgisi içeren satırlarını da okuyabilir. Eski demoda donanım uzaklaşınca kendi kendine susar. PySide6 penceresinde de **Arduino bağla** çalışır: Qt WebEngine Web Serial desteklemediği için port Python köprüsüyle (`Kopru.arduino_bagla`) açılır ve kart otomatik bulunur. Aynı anda tarayıcıda ya da seri monitörde açık bırakmayın; iki program aynı portu okursa veri bozulur.
 
+## Ekip uyarı kanalı
+
+Bir bilgisayarda açılan uyarı, uygulaması açık olan herkeste çalar. Herhangi birinde **Müdahale edildi**'ye basılınca hepsinde kapanır. Ekip farklı yerlerde olduğu için uyarılar internet üzerinden ücretsiz [ntfy.sh](https://ntfy.sh) servisiyle gider; hesap gerekmez (`medisense/ortak_kanal.py`).
+
+- Yalnızca uyarılar ortaktır. Hasta, hemşire ve geçmiş kayıtları herkesin kendi bilgisayarında kalır.
+- Uyarının veritabanı kaydı onu açan bilgisayarda tutulur. Başkasının müdahalesi de o kayda yazılır, ancak kayıtta o bilgisayarda giriş yapmış hemşire görünür; ekrandaki geçmişte müdahale edenin adı yazar.
+- Kanal adı depoda yazılıdır ve depo herkese açıktır. Kanala yalnızca yatak anahtarı ("201A") ve hemşire adı gider, hasta adı gitmez. Gerçek veri girmeyin.
+- İnternet yoksa uygulama tek başına çalışmaya devam eder, bağlantı gelince kendisi yeniden bağlanır.
+- Kanalı kapatmak için uygulamayı `MEDISENSE_KANAL=kapali` ortam değişkeniyle başlatın.
+
 ## Windows ve PyCharm
 
 En kolayı `baslat.bat` dosyasına çift tıklamaktır. Python 3.12, 3.13 ya da 3.14 gerekir. İlk açılışta sanal ortamı kurar ve örnek verileri ekler. PyCharm ile elle çalıştırma adımları [README.md](README.md) dosyasında.

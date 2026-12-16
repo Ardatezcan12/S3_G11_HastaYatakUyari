@@ -965,11 +965,17 @@ function render(){
 }
 function go(i){mobileOpen=false;S.page=i;S.fresh=null;render();window.scrollTo(0,0)}
 
-function raise(k,sensor=false){
+// uzak: uyarı başka bir bilgisayardan geldi (ortak kanal). Kaydı onu açan bilgisayardadır;
+// burada veritabanına yazılmaz ve yeniden paylaşılmaz.
+function raise(k,sensor=false,uzak=null){
   if(S.alarms[k])return
   fx.bus?.disconnect()
   const d=new Date();S.alarms[k]={sensor,start:d.getTime(),at:clock(d)}
-  if(kopru)uyariyiKaydet(k)  // veritabanında uyarı kaydı açılır (köprü)
+  if(uzak)S.alarms[k].uzak=uzak
+  else if(kopru){
+    uyariyiKaydet(k)  // veritabanında uyarı kaydı açılır (köprü)
+    kopru.uyari_paylas('ac',k,()=>{})  // ekipteki diğer bilgisayarlarda da çalsın
+  }
   if(S.sound){prepareChime();tone.volume=.35;tone.play().catch(()=>{})}
   render()
 }
@@ -977,19 +983,46 @@ function demo(){
   const b=beds.find(b=>b.patient&&!S.alarms[b.key]&&!(usb.port&&b.key==='201A'))
   if(b){if(S.page!==1)S.page=1;raise(b.key)}
 }
-function resolve(k){
+// Alarmı ekrandan kaldırır; başka alarm kalmadıysa sesi durdurur.
+function alarmiKaldir(k,dialogKapat=true){
+  delete S.alarms[k]
+  if(!Object.keys(S.alarms).length){reminderBus?.disconnect();tone.pause();tone.currentTime=0;cue("done")}
+  if(dialogKapat&&dlg.open)dlg.close()
+}
+// uzak: müdahale başka bir bilgisayarda yapıldı ({kim}). O zaman yeniden paylaşılmaz
+// ve "Ne oldu?" formu açılmaz (sonuç geçmişteki Sonuç gir ile sonra girilebilir).
+function resolve(k,uzak=null){
   const a=S.alarms[k];if(!a)return
   const s=elapsed(k),b=byKey(k),lv=level(s)
-  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:ME,outcome:null}
+  if(!uzak&&kopru)kopru.uyari_paylas('kapat',k,()=>{})  // diğer bilgisayarlarda da kapansın
+  if(a.uzak){
+    // Kaydı açan bilgisayar tutar; burada yalnızca ekrandan kalkar.
+    alarmiKaldir(k,!uzak)
+    toast(label(b)+' · '+(uzak?(uzak.kim||'Ekipten biri')+' müdahale etti':'müdahale ekibe bildirildi')+', '+s+' sn',lv)
+    render();return
+  }
+  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,outcome:null}
   if(kopru)mudahaleyiKaydet(a,h)  // müdahale veritabanına yazılır (köprü)
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
-  delete S.alarms[k]
-  if(!Object.keys(S.alarms).length){reminderBus?.disconnect();tone.pause();tone.currentTime=0;cue("done")}
-  if(dlg.open)dlg.close()
-  toast(label(b)+' için müdahale kaydedildi, '+s+' sn',lv)
+  alarmiKaldir(k,!uzak)
+  toast(label(b)+' için müdahale kaydedildi'+(uzak?' ('+(uzak.kim||'ekipten biri')+')':'')+', '+s+' sn',lv)
   render()
-  askOutcome(h)  // Süre butona basıldığı an kaydedildi. Form süreyi etkilemez.
+  if(!uzak)askOutcome(h)  // Süre butona basıldığı an kaydedildi. Form süreyi etkilemez.
+}
+// ---- Ortak uyarı kanalı ----
+// Başka bir bilgisayarda açılan uyarı burada da çalar; herhangi birinde Müdahale edildi'ye
+// basılınca hepsinde kapanır. Bilinmeyen yatak ya da zaten açık alarm yok sayılır.
+function uzakUyari(metin){
+  const o=JSON.parse(metin),b=byKey(o.yatak)
+  if(!b)return
+  if(o.tur==='ac'){
+    if(S.alarms[o.yatak])return
+    raise(o.yatak,false,{kim:o.kim})
+    bildir(label(b)+' · '+(o.kim?o.kim+' bilgisayarından':'ekipten')+' uyarı geldi')
+  }else if(o.tur==='kapat'&&S.alarms[o.yatak]){
+    resolve(o.yatak,{kim:o.kim})
+  }
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
 function outcomeCell(h){
@@ -1326,6 +1359,8 @@ if(typeof qt!=='undefined'&&qt.webChannelTransport&&typeof QWebChannel==='functi
   new QWebChannel(qt.webChannelTransport,kanal=>{
     kopru=kanal.objects.kopru
     kopru.arduino_olcum.connect(arduinoOlcumu)
+    kopru.uzak_uyari.connect(uzakUyari)
+    kopru.kanal_durumu.connect(bagli=>bildir(bagli?'Ekip uyarı kanalına bağlanıldı':'Ekip uyarı kanalı bağlantısı koptu, yeniden deneniyor'))
     girisZorunlu=true
     login()
   })

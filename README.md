@@ -13,7 +13,7 @@ Ekip içi plan ve görevler: [OKU.md](OKU.md) · [PLAN.md](PLAN.md) · [GOREVLER
 - İnternet bağlantısı (yalnızca ilk kurulumda paketleri indirmek için)
 - İsteğe bağlı: Arduino UNO, HC-SR04 sensör, LED ve buzzer ([kurulum](arduino/README.md))
 
-Python paketleri `requirements.txt` dosyasında: PySide6 (arayüz penceresi) ve pyserial (Arduino seri bağlantısı).
+Python paketleri `requirements.txt` dosyasında: PySide6 (arayüz penceresi), pyserial (Arduino seri bağlantısı) ve certifi (ekip uyarı kanalının HTTPS bağlantısı). Sanal ortam daha önce kurulduysa yeni paket için bir kez `pip install -r requirements.txt` çalıştırın.
 
 ## Çalıştırma: baslat.bat
 

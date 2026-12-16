@@ -13,6 +13,9 @@ Arduino da buradan bağlanır: Qt WebEngine tarayıcıdaki Web Serial'ı destekl
 seri port Python'da (medisense/sensor.py) açılır ve ölçümler arduino_olcum sinyaliyle
 arayüze gönderilir. Alarm kararını yine arayüz verir; köprü yalnızca ölçüm taşır ve
 LED/buzzer komutunu karta iletir.
+
+Uyarılar ekipteki diğer bilgisayarlara da iletilir (medisense/ortak_kanal.py):
+arayüz uyari_paylas ile gönderir, başkalarından gelenler uzak_uyari sinyaliyle gelir.
 """
 import json
 from dataclasses import asdict
@@ -51,13 +54,23 @@ class Kopru(QObject):
     # Okuma thread'inden yayınlanır; Qt bunu arayüze ana thread üzerinden iletir.
     arduino_olcum = Signal(float)
 
-    def __init__(self, veritabani, parent=None, seri_ac=None):
+    # Başka bir bilgisayarda uyarı açılınca ya da kapanınca yayınlanır.
+    # JSON metni: {"tur": "ac" | "kapat", "yatak": "201A", "kim": "Selin Y."}
+    uzak_uyari = Signal(str)
+    # Ortak kanala bağlanınca True, bağlantı kopunca False.
+    kanal_durumu = Signal(bool)
+
+    def __init__(self, veritabani, parent=None, seri_ac=None, kanal=None):
         super().__init__(parent)
         self.db = veritabani
         self.aktif_hemsire = None  # giriş yapınca Hemsire nesnesi olur
         self._seri_ac = seri_ac
         self._sensor = None  # Arduino bağlıyken ArduinoSensor
         self._cikis = None   # Arduino bağlıyken ArduinoCikis
+        self.kanal = kanal   # OrtakUyariKanali ya da None (kanal kapalı)
+        if kanal is not None:
+            kanal.olay_geldi = self._uzak_olay_ilet
+            kanal.durum_degisti = self.kanal_durumu.emit
 
     # ------------------------------------------------------------------
     # Yardımcılar
@@ -349,3 +362,27 @@ class Kopru(QObject):
         if not gonderildi:
             return self._hatali(ARDUINO_KOMUT_HATASI)
         return self._basarili()
+
+    # ------------------------------------------------------------------
+    # Ortak uyarı kanalı (ekipteki diğer bilgisayarlar)
+    # ------------------------------------------------------------------
+
+    def _uzak_olay_ilet(self, olay):
+        """Kanal thread'inden çağrılır; Qt sinyali arayüze ana thread üzerinden iletir."""
+        self.uzak_uyari.emit(json.dumps(olay, ensure_ascii=False))
+
+    @Slot(str, str, result=str)
+    def uyari_paylas(self, tur, yatak):
+        """Uyarının açıldığını ("ac") ya da kapandığını ("kapat") diğer bilgisayarlara bildirir.
+
+        Giriş gerekmez (sensör alarmı oturum kapalıyken de açılabilir). Kanal kapalıysa
+        veri False olur ve hiçbir şey gönderilmez. Gönderim arka planda yapılır.
+        """
+        if self.kanal is None:
+            return self._basarili(False)
+        kim = self.aktif_hemsire.ad_soyad if self.aktif_hemsire else ""
+        try:
+            self.kanal.gonder(tur, yatak, kim)
+        except ValueError as hata:
+            return self._hatali(str(hata))
+        return self._basarili(True)

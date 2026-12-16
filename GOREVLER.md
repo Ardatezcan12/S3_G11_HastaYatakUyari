@@ -38,6 +38,7 @@ Dosya: `medisense/sensor.py`
 - [x] Geçersiz okuma (`D,-1`, 2–400 cm dışı) `gecerli=False` olarak işaretleniyor. ARIZA kararını takip katmanı verir (madde 5).
 - [x] `tests/test_sensor.py` (27 test, kart gerekmez) ve kartla deneme betiği `arduino/sensor_dene.py`
 - [x] Sensörü uygulamaya bağlamak: `Kopru.arduino_bagla` / `arduino_kes` / `arduino_alarm` ve `arduino_olcum` sinyali. Qt penceresinde **Arduino bağla** artık çalışıyor. Testler `tests/test_kopru.py` içinde.
+- [x] Ekip uyarı kanalı: uyarı açılınca/kapanınca ntfy.sh üzerinden herkese iletiliyor (`medisense/ortak_kanal.py`, `tests/test_ortak_kanal.py`)
 - [ ] Hasta kalktı kararı şimdilik arayüzde (`usbSample`); `TakipYoneticisi`'ne taşınacak (Oğuz)
 - [ ] Eşik mesafesi, art arda ölçüm sayısı (N) ve ölçüm aralığı deneyle belirlensin (madde 4)
 - [ ] Kart takılı değilken üst çubukta "Simülasyon" yazsın
