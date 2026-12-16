@@ -9,7 +9,7 @@ Bu dosya OKU.md'deki planda eksik kalan noktaları toplar. **KARAR** ile işaret
 ## 0. Bugün (15 Aralık) bitmesi gerekenler
 
 - [x] Sensör modeli HC-SR04 olarak kesinleşti (bkz. madde 3)
-- [ ] Python ↔ arayüz yöntemi seçilsin (bkz. madde 1)
+- [x] Python ↔ arayüz yöntemi: QWebChannel (bkz. madde 1)
 - [x] Git deposu açık, üç üye ekli (bkz. madde 11)
 - [ ] Madde 2'deki sınıf iskeletleri üzerinde anlaşılsın ve depoya konsun
 - [ ] ieüLearn kapanış saati öğrenilsin
@@ -29,7 +29,7 @@ Bu dosya OKU.md'deki planda eksik kalan noktaları toplar. **KARAR** ile işaret
 
 **Öneri:** A. HTML yalnızca gösterim yapsın. Veri Python'dan JSON olarak gelsin, düğmeler Python metotlarını çağırsın. HTML içindeki `tables` sabit verisi kaldırılsın.
 
-Durum: ☐ karar verilmedi
+Durum: ☑ **QWebChannel seçildi** (16 Aralık, Arda; ekibe bildirilecek). Uygulama: `medisense/kopru.py` içindeki `Kopru` sınıfı, `main.py` içinde `pencere_olustur()`. JS tarafı kanal üzerinden `kopru` nesnesini kullanır; her metot `{"ok": true, "veri": ...}` ya da `{"ok": false, "mesaj": "..."}` JSON metni döndürür. Sayfa tarayıcıda açılırsa (Qt yoksa) örnek verilerle çalışmaya devam eder. Yeni metot gerekiyorsa `Kopru`'ya `@Slot` olarak eklenir.
 
 ---
 

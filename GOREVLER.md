@@ -10,7 +10,7 @@ Herkes kendi bölümünü işaretlesin. Biten maddeyi `[x]` yapıp aynı commit'
 
 ## Ortak (15 Aralık, bu akşam)
 
-- [ ] Python ↔ arayüz yöntemi seçilsin. Öneri: QWebChannel (madde 1)
+- [x] Python ↔ arayüz yöntemi: QWebChannel. Köprü `medisense/kopru.py` (madde 1)
 - [ ] Sınıf iskeleti kabul edilsin ve `medisense/` paketine boş gövdelerle konsun (madde 2)
 - [ ] ieüLearn kapanış saati öğrenilsin (madde 13)
 - [ ] Açık kararlar:

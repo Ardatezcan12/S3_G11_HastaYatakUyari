@@ -1,16 +1,41 @@
-"""MediSense arayüz önizlemesi. Yerel HTML dosyasını Qt penceresinde gösterir."""
+"""MediSense uygulamasını açar.
+
+Arayüz (MediSense.html) Qt WebEngine penceresinde gösterilir. Kopru nesnesi
+QWebChannel ile sayfaya "kopru" adıyla tanıtılır; arayüz veriyi oradan alır.
+Çalıştırma: baslat.bat ya da  <venv python> main.py
+"""
 from pathlib import Path
 import sys
 
 from PySide6.QtCore import QUrl
+from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
+from medisense.kayit import Veritabani
+from medisense.kopru import Kopru
+
+HTML_DOSYASI = Path(__file__).resolve().with_name("MediSense.html")
+
+
+def pencere_olustur(veritabani):
+    """Pencereyi kurar, köprüyü bağlar ve arayüzü yükler. Testler de bunu kullanır."""
     window = QWebEngineView()
     window.setWindowTitle("MediSense • Hasta yatak takibi | Demo")
     window.resize(1360, 810)
-    window.load(QUrl.fromLocalFile(str(Path(__file__).resolve().with_name("MediSense.html"))))
-    window.show()
+
+    # Köprü ve kanal pencereye bağlanır ki pencere açık kaldıkça silinmesinler.
+    window.kopru = Kopru(veritabani, parent=window)
+    window.kanal = QWebChannel(window.page())
+    window.kanal.registerObject("kopru", window.kopru)
+    window.page().setWebChannel(window.kanal)
+
+    window.load(QUrl.fromLocalFile(str(HTML_DOSYASI)))
+    return window
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    pencere = pencere_olustur(Veritabani())
+    pencere.show()
     sys.exit(app.exec())
