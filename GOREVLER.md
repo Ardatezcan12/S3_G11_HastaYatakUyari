@@ -31,15 +31,17 @@ Dosya: `medisense/sensor.py`
 - [x] Buzzer aktif tip olduğu için sabit akımla sürülüyor
 - [x] Tarayıcıdan seri bağlantı ve 201/A masa testi (yedek demo)
 - [ ] **Hata:** Hasta yataktan kalkınca buzzer ötmüyor. Kart `A1` ile doğrudan ötüyor, yani uygulama `A1` göndermiyor olabilir. Ekranda alarm çıkıyor mu, kırmızı LED yanıyor mu, kontrol edilecek.
-- [ ] `SensorKaynagi` taban sınıfı ve `Olcum` veri sınıfı (madde 2)
-- [ ] `ArduinoSensor`: pyserial ile `D,<cm>` ve `H` okur, 3 sn veri gelmezse BAĞLANTI YOK (madde 6)
-- [ ] `ArduinoCikis`: `A1` / `A0` gönderir. Kart yeniden başlarsa açık alarmı tekrar gönderir.
-- [ ] `SimuleSensor`: diğer 5 yatak için elle tetiklenen ölçüm (madde 8)
-- [ ] Geçersiz okuma (`D,-1`, 2–400 cm dışı) → ARIZA. Hasta yokluğuyla karışmasın (madde 5).
+- [x] `SensorKaynagi` taban sınıfı ve `Olcum` veri sınıfı (madde 2)
+- [x] `ArduinoSensor`: pyserial ile `D,<cm>` ve `H` okur, 3 sn veri gelmezse BAĞLANTI YOK, USB çekilip takılınca yeniden bağlanır (madde 6)
+- [x] `ArduinoCikis`: `A1` / `A0` gönderir. Kart yeniden başlarsa açık alarmı tekrar gönderir. Kartla denendi.
+- [x] `SimuleSensor`: diğer 5 yatak için elle tetiklenen ölçüm (madde 8)
+- [x] Geçersiz okuma (`D,-1`, 2–400 cm dışı) `gecerli=False` olarak işaretleniyor. ARIZA kararını takip katmanı verir (madde 5).
+- [x] `tests/test_sensor.py` (27 test, kart gerekmez) ve kartla deneme betiği `arduino/sensor_dene.py`
+- [ ] Sensörü uygulamaya bağlamak: `Kopru`'ya Python'dan arayüze sinyal gerekiyor (Arda ile), hasta kalktı kararı `TakipYoneticisi`'nde (Oğuz)
 - [ ] Eşik mesafesi, art arda ölçüm sayısı (N) ve ölçüm aralığı deneyle belirlensin (madde 4)
 - [ ] Kart takılı değilken üst çubukta "Simülasyon" yazsın
 - [ ] Ayarlar ekranı
-- [ ] Kendi bölümünün UML'i ve README'si
+- [x] Kendi bölümünün UML'i: `docs/uml/sensor.md`
 - [ ] Sunum sorusu: "Gerçek sensörle simülasyonu nasıl ayırıyorsunuz, USB çekilince ekranda ne görünüyor?"
 
 ---
