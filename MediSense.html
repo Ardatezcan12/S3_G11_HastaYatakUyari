@@ -1033,6 +1033,18 @@ function verileriYukle(sonra){
     render()
   })
 }
+// Uygulama açılırken veritabanındaki bekleyen (müdahale edilmemiş) uyarıları ekrana getirir.
+// Uyarı, arayüzün kendi raise() fonksiyonuyla açılır (ses, kırmızı zemin, sayaç);
+// sayaç uyarının veritabanındaki oluşma zamanından başlar. uyariId, müdahale kaydı için tutulur.
+function bekleyenUyarilariYukle(veri){
+  for(const u of veri.bekleyen_uyarilar){
+    const k=u.oda_no+u.yatak_no
+    if(!byKey(k)||S.alarms[k])continue
+    raise(k)
+    const d=new Date(u.olusma_zamani)
+    Object.assign(S.alarms[k],{start:d.getTime(),at:clock(d),uyariId:u.id})
+  }
+}
 // Canlı takip ve Yataklar ekranları beds dizisini kullanır; hasta ve hemşire adları veritabanından gelir.
 function yataklariGuncelle(){
   for(const y of kayit.yataklar){
@@ -1150,10 +1162,12 @@ function girisYap(){
     }
     ME=c.veri.ad_soyad
     VARDIYA=c.veri.vardiya||''
+    const ilkGiris=girisZorunlu
     girisZorunlu=false
     dlg.close()
     render()
-    verileriYukle()
+    // Bekleyen uyarılar yalnızca açılıştaki ilk girişte yüklenir; kullanıcı değiştirince tekrar yüklenmez.
+    verileriYukle(ilkGiris?bekleyenUyarilariYukle:null)
   })
 }
 

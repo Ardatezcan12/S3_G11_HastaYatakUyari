@@ -329,6 +329,64 @@ def adim3_kontrolleri(d, db):
     d.kontrol("Sayfa yeniden yüklenince değişiklik duruyor (kalıcılık)", sayfa_yenilenince_degisiklik_duruyor)
 
 
+def adim4_kontrolleri(d, db, pencere):
+    from datetime import datetime
+
+    def yeniden_ac_ve_gir():
+        pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open")
+
+    def seed_uyarisi_ekranda():
+        uyari = db.bekleyen_uyarilar()[0]  # seed: 201/A
+        assert d.bekle("!!S.alarms['201A']")
+        alarm = json.loads(d.js("JSON.stringify(S.alarms['201A'])"))
+        assert alarm["uyariId"] == uyari["id"], alarm
+        beklenen_ms = datetime.fromisoformat(uyari["olusma_zamani"]).timestamp() * 1000
+        assert abs(alarm["start"] - beklenen_ms) < 1000, (alarm["start"], beklenen_ms)
+        assert alarm["at"] == uyari["olusma_zamani"][11:19]
+        # sayaç veritabanındaki zamandan işliyor: seed uyarısı en az 20 sn önce açıldı
+        assert d.js("elapsed('201A')") >= 20
+
+    def ekranda_alarm_gorunuyor():
+        d.js("go(1); true")
+        assert d.bekle("document.body.classList.contains('warn')")
+        assert d.bekle("document.querySelectorAll('#view .is-alarm').length") == 1
+
+    def kullanici_degisince_tekrar_yuklenmiyor():
+        d.js("document.querySelector('.profile').click(); true")
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "emre", "demo1234")
+        assert d.bekle("!dlg.open")
+        d.bekle("ME === 'Emre D.'")
+        assert d.js("Object.keys(S.alarms).length") == 1
+
+    def yeni_uyari_yeniden_acinca_geliyor():
+        # 202/B için veritabanında yeni bir bekleyen uyarı aç (sensör thread'inin yapacağı gibi)
+        yeni_id = db.uyari_olustur(db.yatak_bul("202", "B")["id"])
+        yeniden_ac_ve_gir()
+        assert d.bekle("Object.keys(S.alarms).length === 2")
+        assert d.js("S.alarms['202B'].uyariId") == yeni_id
+        # en eski üstte: 201/A önce açıldı
+        assert d.js("S.alarms['201A'].start < S.alarms['202B'].start") is True
+
+    def mudahale_edilen_uyari_gelmiyor():
+        # 201/A veritabanında kapatılırsa (Oğuz'un bağlayacağı akış) açılışta gelmemeli
+        selin = next(h for h in db.hemsireleri_listele() if h.kullanici_adi == "selin")
+        db.mudahale_edildi(db.bekleyen_uyarilar()[0]["id"], selin.id)
+        yeniden_ac_ve_gir()
+        assert d.bekle("Object.keys(S.alarms).length === 1")
+        assert d.js("Object.keys(S.alarms)[0]") == "202B"
+
+    d.kontrol("Seed'deki 201/A uyarısı açılışta geliyor (id ve zaman veritabanından)", seed_uyarisi_ekranda)
+    d.kontrol("Canlı takipte alarm görünüyor (kırmızı zemin, alarm kartı)", ekranda_alarm_gorunuyor)
+    d.kontrol("Kullanıcı değişince uyarılar ikinci kez yüklenmiyor", kullanici_degisince_tekrar_yuklenmiyor)
+    d.kontrol("Veritabanına yeni uyarı eklenince yeniden açılışta geliyor", yeni_uyari_yeniden_acinca_geliyor)
+    d.kontrol("Veritabanında kapatılan uyarı yeniden açılışta gelmiyor", mudahale_edilen_uyari_gelmiyor)
+
+
 def main():
     app = QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as klasor:
@@ -345,6 +403,8 @@ def main():
         adim2_kontrolleri(d, pencere)
         print("Adım 3: hasta ve hemşire kayıtları")
         adim3_kontrolleri(d, db)
+        print("Adım 4: açılışta bekleyen uyarılar")
+        adim4_kontrolleri(d, db, pencere)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()
