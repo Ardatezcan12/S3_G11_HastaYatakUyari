@@ -183,6 +183,152 @@ def adim2_kontrolleri(d, pencere):
     d.kontrol("Girişten sonra Esc pencereyi kapatabiliyor", esc_artik_kapatir)
 
 
+def form_kaydet(d, alanlar):
+    """Açık formdaki alanları doldurup Kaydet'e basar. alanlar: {"fAd": "...", ...}"""
+    kod = "".join("$('#" + k + "').value = " + json.dumps(v) + "; " for k, v in alanlar.items())
+    d.js(kod + "$('#kayitDugme').click(); true")
+
+
+def islem_sonucu(d):
+    """Pencere kapanırsa None, açık kalıp hata gösterirse hata metnini döndürür."""
+    return d.bekle("!dlg.open ? 'kapandi' : ($('#kayitHata').textContent || '')").replace("kapandi", "") or None
+
+
+def satir_sayisi(d):
+    return d.js("document.querySelectorAll('#view table tr[data-id]').length")
+
+
+def adim3_kontrolleri(d, db):
+    def yatak_id(oda, yatak):
+        return db.yatak_bul(oda, yatak)["id"]
+
+    def hasta_bul(ad):
+        return next((h for h in db.hastalari_listele() if h.ad_soyad == ad), None)
+
+    def hastalar_listesi():
+        d.js("go(2); true")
+        assert d.bekle("document.querySelectorAll('#view table tr[data-id]').length") == 5
+        assert "Risk" in d.js("$('#view table tr').textContent")
+        assert "Değişiklikler veritabanına kaydedilir." in d.js("$('#view').textContent")
+
+    def dolu_yatak_secilemez():
+        d.js("edit(-1); true")
+        kapali = d.js("$('#fYatak option[value=\"" + str(yatak_id("201", "A")) + "\"]').disabled")
+        bos = d.js("$('#fYatak option[value=\"" + str(yatak_id("203", "A")) + "\"]').disabled")
+        assert kapali is True and bos is False, (kapali, bos)
+        d.js("dlg.close(); true")
+
+    def hasta_ekle():
+        d.js("edit(-1); true")
+        form_kaydet(d, {"fAd": "Mira K.", "fYatak": str(yatak_id("203", "A")), "fRisk": "yuksek"})
+        assert islem_sonucu(d) is None
+        hasta = hasta_bul("Mira K.")
+        assert hasta and hasta.yatak_id == yatak_id("203", "A") and hasta.risk_seviyesi == "yuksek"
+        assert d.bekle("document.querySelectorAll('#view table tr[data-id]').length") == 6
+        # Canlı takip ve Yataklar ekranları da yeni hastayı görmeli
+        assert d.js("byKey('203A').patient") == "Mira K."
+        assert ["203 / A", "Mira K.", "Selin Y."] in json.loads(d.js("JSON.stringify(tables[4][1])"))
+        assert "Kayıt eklendi: Mira K." in d.js("$('#toast').textContent")
+
+    def hasta_duzenle_tarih_korunur():
+        ege = hasta_bul("Ege K.")
+        d.js("edit(" + str(ege.id) + "); true")
+        assert d.js("$('#fAd').value") == "Ege K."
+        form_kaydet(d, {"fRisk": "dusuk"})
+        assert islem_sonucu(d) is None
+        yeni = db.hasta_getir(ege.id)
+        assert yeni.risk_seviyesi == "dusuk" and yeni.yatis_tarihi == ege.yatis_tarihi
+
+    def uyarisi_olan_hasta_silinemez():
+        deniz = hasta_bul("Deniz A.")
+        d.js("edit(" + str(deniz.id) + ", true); true")
+        d.js("$('#kayitDugme').click(); true")
+        hata = islem_sonucu(d)
+        assert hata and "uyarı kayıtları var" in hata, hata
+        d.js("dlg.close(); true")
+        assert db.hasta_getir(deniz.id) is not None
+
+    def hasta_sil():
+        mira = hasta_bul("Mira K.")
+        d.js("edit(" + str(mira.id) + ", true); true")
+        d.js("$('#kayitDugme').click(); true")
+        assert islem_sonucu(d) is None
+        assert db.hasta_getir(mira.id) is None
+        assert d.bekle("byKey('203A').patient === null")
+
+    def hemsire_hatalari():
+        d.js("go(3); true")
+        assert d.bekle("document.querySelectorAll('#view table tr[data-id]').length") == 2
+        d.js("edit(-1); true")
+        form_kaydet(d, {"fAd": "Ali V.", "fKullanici": "ali", "fSifre": ""})
+        assert islem_sonucu(d) == "Yeni hemşire için parola girilmeli."
+        form_kaydet(d, {"fKullanici": "selin", "fSifre": "x"})
+        assert islem_sonucu(d) == "Bu kullanıcı adı zaten kayıtlı."
+        d.js("dlg.close(); true")
+
+    def hemsire_ekle_ve_giris():
+        d.js("edit(-1); true")
+        form_kaydet(d, {"fAd": "Ali V.", "fKullanici": "ali", "fDahili": "154", "fVardiya": "Gece", "fSifre": "gizli1"})
+        assert islem_sonucu(d) is None
+        assert db.giris_dogrula("ali", "gizli1") is not None
+        assert satir_sayisi(d) == 3
+
+    def kullanilan_hemsire_ve_kendisi_silinemez():
+        emre = db.yatak_bul("202", "A")["hemsire_id"]
+        d.js("edit(" + str(emre) + ", true); true")
+        d.js("$('#kayitDugme').click(); true")
+        assert "silinemez" in (islem_sonucu(d) or ""), "atanmış hemşire silindi"
+        d.js("dlg.close(); true")
+        selin = next(h for h in db.hemsireleri_listele() if h.kullanici_adi == "selin")
+        d.js("edit(" + str(selin.id) + ", true); true")
+        d.js("$('#kayitDugme').click(); true")
+        assert islem_sonucu(d) == "Oturumu açık olan hemşire kendini silemez."
+        d.js("dlg.close(); true")
+
+    def hemsire_sil():
+        ali = next(h for h in db.hemsireleri_listele() if h.kullanici_adi == "ali")
+        d.js("edit(" + str(ali.id) + ", true); true")
+        d.js("$('#kayitDugme').click(); true")
+        assert islem_sonucu(d) is None
+        assert db.hemsire_getir(ali.id) is None
+
+    def kendi_adini_degistirince_profil_guncellenir():
+        selin = next(h for h in db.hemsireleri_listele() if h.kullanici_adi == "selin")
+        d.js("edit(" + str(selin.id) + "); true")
+        form_kaydet(d, {"fAd": "Selin Yılmaz"})
+        assert islem_sonucu(d) is None
+        assert d.bekle("ME === 'Selin Yılmaz'")
+        assert d.js("$('.profile .identity').textContent").startswith("Selin Yılmaz")
+        # geri al (sonraki kontroller ve yatak adları için)
+        d.js("edit(" + str(selin.id) + "); true")
+        form_kaydet(d, {"fAd": "Selin Y."})
+        assert islem_sonucu(d) is None
+
+    def sayfa_yenilenince_degisiklik_duruyor():
+        # Uygulamayı kapatıp açmanın benzeri: sayfa baştan yüklenir, yeniden giriş yapılır.
+        d.pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open")
+        d.js("go(2); true")
+        assert d.bekle("kayit.hastalar.length") == 5
+        assert "Düşük" in d.js("[...document.querySelectorAll('#view tr')].find(r => r.textContent.includes('Ege K.')).textContent")
+
+    d.kontrol("Hastalar listesi veritabanından (5 hasta, Risk sütunu)", hastalar_listesi)
+    d.kontrol("Yeni hasta formunda dolu yatak seçilemiyor", dolu_yatak_secilemez)
+    d.kontrol("Hasta ekleme: veritabanı, liste, canlı takip ve Yataklar güncel", hasta_ekle)
+    d.kontrol("Hasta düzenleme: risk değişiyor, yatış tarihi korunuyor", hasta_duzenle_tarih_korunur)
+    d.kontrol("Uyarı kaydı olan hasta silinemiyor (mesaj pencerede)", uyarisi_olan_hasta_silinemez)
+    d.kontrol("Hasta silme: veritabanından ve yataktan kalkıyor", hasta_sil)
+    d.kontrol("Hemşire formu: parolasız ve aynı kullanıcı adı hata veriyor", hemsire_hatalari)
+    d.kontrol("Hemşire ekleme: yeni hemşire giriş yapabiliyor", hemsire_ekle_ve_giris)
+    d.kontrol("Yatağa atanmış hemşire ve oturumdaki hemşire silinemiyor", kullanilan_hemsire_ve_kendisi_silinemez)
+    d.kontrol("Hemşire silme", hemsire_sil)
+    d.kontrol("Kendi adını değiştirince profil kartı güncelleniyor", kendi_adini_degistirince_profil_guncellenir)
+    d.kontrol("Sayfa yeniden yüklenince değişiklik duruyor (kalıcılık)", sayfa_yenilenince_degisiklik_duruyor)
+
+
 def main():
     app = QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as klasor:
@@ -197,6 +343,8 @@ def main():
         adim1_kontrolleri(d)
         print("Adım 2: giriş")
         adim2_kontrolleri(d, pencere)
+        print("Adım 3: hasta ve hemşire kayıtları")
+        adim3_kontrolleri(d, db)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()

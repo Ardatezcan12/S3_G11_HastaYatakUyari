@@ -758,6 +758,7 @@ function historyTable(limit){
   return '<div class="card log"><div class="card-head"><h2>'+(limit?'Son müdahaleler':'Tüm uyarılar')+'</h2>'+(limit?'<button class="btn-quiet" onclick="go(5)">Tümünü gör</button>':'')+'</div><table><tr><th>Yatak</th><th>Hasta</th><th>Uyarı</th><th>Müdahale</th><th>Süre</th><th>Durum</th><th>Hemşire</th><th>Sonuç</th></tr>'+rows.join('')+'</table></div>'
 }
 function list(i){
+  if(kopru&&(i===2||i===3))return kayitListesi(i)
   const [f,rows]=tables[i]
   return '<h1>'+names[i]+'</h1><p class="lede">Önizlemede kayıtlar değişmez.</p><div class="card"><div class="card-head"><h2>Örnek kayıtlar</h2><button class="btn-main" onclick="edit(-1)">Yeni kayıt</button></div><table><tr>'+f.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
     +rows.map((r,j)=>'<tr>'+r.map(t=>'<td>'+t+'</td>').join('')+'<td style="text-align:right"><button onclick="edit('+j+')">Düzenle</button> <button class="btn-danger" onclick="edit('+j+',true)">Sil</button></td></tr>').join('')+'</table></div>'
@@ -1004,11 +1005,115 @@ function detail(k){
 }
 
 function edit(j,del=false){
+  if(kopru&&(S.page===2||S.page===3))return kayitFormu(S.page,j<0?null:j,del)
   const [f,rows]=tables[S.page]
   dlg.innerHTML='<h2>'+(del?'Kaydı sil':j<0?'Yeni kayıt':'Kaydı düzenle')+'</h2>'
     +(del?'<p><b>'+rows[j][0]+'</b> kaydı silinsin mi?</p>':f.map((t,i)=>'<label class="field">'+t+'<input value="'+(rows[j]?.[i]||'')+'"></label>').join(''))
     +'<p class="note">Önizlemede kayıtlar değişmez.</p><div class="actions"><button onclick="dlg.close()">Vazgeç</button><button class="'+(del?'btn-alarm':'btn-main')+'" onclick="dlg.close()">'+(del?'Sil':'Kaydet')+'</button></div>'
   dlg.showModal()
+}
+
+// ---- Qt penceresinde hasta ve hemşire kayıtları (Python veritabanından) ----
+// Tarayıcıda (kopru yokken) list ve edit yukarıdaki önizleme tablolarını kullanır.
+const kayit={hastalar:[],hemsireler:[],yataklar:[]}
+const riskAdi={dusuk:'Düşük',orta:'Orta',yuksek:'Yüksek'}
+const gunAy=t=>t?t.slice(8,10)+'.'+t.slice(5,7)+'.'+t.slice(0,4):'—'
+const yatakEtiketi=id=>{const y=kayit.yataklar.find(y=>y.id===id);return y?y.oda_no+' / '+y.yatak_no:'—'}
+
+// Kayıtları Python'dan yeniden alır, ekranı yeniler. sonra(veri) varsa ondan önce çağrılır.
+function verileriYukle(sonra){
+  kopru.baslangic_verisi(metin=>{
+    const c=JSON.parse(metin)
+    if(!c.ok){bildir(c.mesaj);return}
+    Object.assign(kayit,{hastalar:c.veri.hastalar,hemsireler:c.veri.hemsireler,yataklar:c.veri.yataklar})
+    // Giriş yapan hemşire kendi bilgisini değiştirdiyse profil kartı da güncellensin
+    if(c.veri.aktif_hemsire){ME=c.veri.aktif_hemsire.ad_soyad;VARDIYA=c.veri.aktif_hemsire.vardiya||''}
+    yataklariGuncelle()
+    if(sonra)sonra(c.veri)
+    render()
+  })
+}
+// Canlı takip ve Yataklar ekranları beds dizisini kullanır; hasta ve hemşire adları veritabanından gelir.
+function yataklariGuncelle(){
+  for(const y of kayit.yataklar){
+    const b=byKey(y.oda_no+y.yatak_no)
+    if(b){b.patient=y.hasta_ad||null;b.nurse=y.hemsire_ad||null}
+  }
+  tables[4][1]=beds.map(b=>[b.room+' / '+b.bed,b.patient||'—',b.nurse||'—'])
+}
+// Kısa bilgi mesajı. toast() uyarı seviyesi rozeti ekler; kayıt mesajında anlamsız olduğu için kaldırılır.
+function bildir(metin){
+  toast(esc(metin),'fast')
+  $('#toast .level')?.remove()
+}
+function kayitListesi(i){
+  const hasta=i===2
+  const basliklar=hasta?['Hasta','Oda / Yatak','Risk','Yatış']:['Hemşire','Kullanıcı adı','Dahili','Vardiya']
+  const satirlar=hasta
+    ?kayit.hastalar.map(h=>({id:h.id,hucreler:[h.ad_soyad,yatakEtiketi(h.yatak_id),riskAdi[h.risk_seviyesi]||h.risk_seviyesi,gunAy(h.yatis_tarihi)]}))
+    :kayit.hemsireler.map(h=>({id:h.id,hucreler:[h.ad_soyad,h.kullanici_adi,h.dahili||'—',h.vardiya||'—']}))
+  return '<h1>'+names[i]+'</h1><p class="lede">Değişiklikler veritabanına kaydedilir.</p><div class="card"><div class="card-head"><h2>Kayıtlar</h2><button class="btn-main" onclick="edit(-1)">Yeni kayıt</button></div><table><tr>'+basliklar.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
+    +(satirlar.length?'':'<tr><td colspan="'+(basliklar.length+1)+'">Kayıt yok.</td></tr>')
+    +satirlar.map(r=>'<tr data-id="'+r.id+'">'+r.hucreler.map(t=>'<td>'+esc(t)+'</td>').join('')+'<td style="text-align:right"><button onclick="edit('+r.id+')">Düzenle</button> <button class="btn-danger" onclick="edit('+r.id+',true)">Sil</button></td></tr>').join('')+'</table></div>'
+}
+// Ekleme, düzenleme ya da silme penceresi. id null ise yeni kayıt.
+function kayitFormu(i,id,del){
+  const hasta=i===2
+  const k=(hasta?kayit.hastalar:kayit.hemsireler).find(k=>k.id===id)
+  const hataP='<p class="note" id="kayitHata" role="alert" style="color:var(--red)"></p>'
+  if(del){
+    dlg.innerHTML='<h2>Kaydı sil</h2><p><b>'+esc(k.ad_soyad)+'</b> kaydı silinsin mi?</p>'+hataP
+      +'<div class="actions"><button onclick="dlg.close()">Vazgeç</button><button class="btn-alarm" id="kayitDugme" onclick="kayitSil('+i+','+id+')">Sil</button></div>'
+    dlg.showModal()
+    return
+  }
+  const alan=(etiket,kimlik,deger,tip='text',ipucu='')=>'<label class="field">'+etiket+'<input id="'+kimlik+'" type="'+tip+'" value="'+esc(deger??'')+'" placeholder="'+ipucu+'" autocomplete="off"></label>'
+  const secim=(etiket,kimlik,secenekler,secili)=>'<label class="field">'+etiket+'<select id="'+kimlik+'">'
+    +secenekler.map(([deger,metin,kapali])=>'<option value="'+esc(deger)+'"'+(String(deger)===String(secili??'')?' selected':'')+(kapali?' disabled':'')+'>'+esc(metin)+'</option>').join('')+'</select></label>'
+  let govde
+  if(hasta){
+    // Başka bir hastanın yattığı yatak seçilemez.
+    const yataklar=[['','Yatak yok']].concat(kayit.yataklar.map(y=>{
+      const dolu=y.hasta_id&&y.hasta_id!==id
+      return [y.id,y.oda_no+' / '+y.yatak_no+(dolu?' · dolu ('+y.hasta_ad+')':''),dolu]
+    }))
+    govde=alan('Ad soyad','fAd',k?.ad_soyad)+secim('Oda / Yatak','fYatak',yataklar,k?.yatak_id)
+      +secim('Risk seviyesi','fRisk',Object.entries(riskAdi),k?.risk_seviyesi||'orta')
+  }else{
+    const vardiyalar=[['Gündüz','Gündüz'],['Gece','Gece']]
+    if(k?.vardiya&&!vardiyalar.some(([v])=>v===k.vardiya))vardiyalar.push([k.vardiya,k.vardiya])
+    govde=alan('Ad soyad','fAd',k?.ad_soyad)+alan('Kullanıcı adı','fKullanici',k?.kullanici_adi)
+      +'<div class="inline">'+alan('Dahili','fDahili',k?.dahili)+secim('Vardiya','fVardiya',vardiyalar,k?.vardiya||'Gündüz')+'</div>'
+      +alan('Parola','fSifre','','password',k?'Değiştirmek istemiyorsanız boş bırakın':'Zorunlu')
+  }
+  dlg.innerHTML='<form onsubmit="kayitKaydet('+i+','+(k?id:'null')+');return false"><h2>'+(k?'Kaydı düzenle':'Yeni kayıt')+'</h2>'+govde+hataP
+    +'<div class="actions"><button type="button" onclick="dlg.close()">Vazgeç</button><button type="submit" class="btn-main" id="kayitDugme">Kaydet</button></div></form>'
+  dlg.showModal()
+  $('#fAd').focus()
+}
+function kayitKaydet(i,id){
+  const hasta=i===2
+  const bilgi=hasta
+    ?{id,ad_soyad:$('#fAd').value,yatak_id:$('#fYatak').value,risk_seviyesi:$('#fRisk').value}
+    :{id,ad_soyad:$('#fAd').value,kullanici_adi:$('#fKullanici').value,dahili:$('#fDahili').value,vardiya:$('#fVardiya').value,sifre:$('#fSifre').value}
+  kayitIslemi(hasta?'hasta_kaydet':'hemsire_kaydet',JSON.stringify(bilgi),(id?'Kayıt güncellendi: ':'Kayıt eklendi: ')+bilgi.ad_soyad.trim())
+}
+function kayitSil(i,id){
+  const k=(i===2?kayit.hastalar:kayit.hemsireler).find(k=>k.id===id)
+  kayitIslemi(i===2?'hasta_sil':'hemsire_sil',id,'Kayıt silindi: '+k.ad_soyad)
+}
+// Köprü metodunu çağırır. Hata varsa pencerede gösterir (pencere açık kalır),
+// başarılıysa pencereyi kapatıp kayıtları yeniden yükler.
+function kayitIslemi(metot,arguman,basariMesaji){
+  const dugme=$('#kayitDugme'),hata=$('#kayitHata')
+  dugme.disabled=true;hata.textContent=''
+  kopru[metot](arguman,metin=>{
+    const c=JSON.parse(metin)
+    dugme.disabled=false
+    if(!c.ok){hata.textContent=c.mesaj;return}
+    dlg.close()
+    verileriYukle(()=>bildir(basariMesaji))
+  })
 }
 
 function login(){
@@ -1048,6 +1153,7 @@ function girisYap(){
     girisZorunlu=false
     dlg.close()
     render()
+    verileriYukle()
   })
 }
 
