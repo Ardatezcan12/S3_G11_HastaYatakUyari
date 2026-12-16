@@ -18,9 +18,10 @@ from medisense.kayit import Hasta, Hemsire, Veritabani, varsayilan_db_yolu
 DEMO_SIFRE = "demo1234"
 
 # (ad_soyad, kullanici_adi, dahili, vardiya)
+# (ad, kullanıcı adı, dahili, vardiya, rol). Selin yönetici: hemşire kayıtlarını ve eşikleri yönetir.
 HEMSIRELER = [
-    ("Selin Y.", "selin", "152", "Gündüz"),
-    ("Emre D.", "emre", "153", "Gündüz"),
+    ("Selin Y.", "selin", "152", "Gündüz", "yonetici"),
+    ("Emre D.", "emre", "153", "Gündüz", "hemsire"),
 ]
 
 # (oda_no, yatak_no, sensor_id, sorumlu hemşirenin kullanıcı adı)
@@ -82,8 +83,8 @@ def ornek_verileri_ekle(db):
 
     # Hemşireler: kullanıcı adı -> id
     hemsire_idleri = {}
-    for ad, kullanici, dahili, vardiya in HEMSIRELER:
-        hemsire = Hemsire(ad, kullanici, dahili=dahili, vardiya=vardiya)
+    for ad, kullanici, dahili, vardiya, rol in HEMSIRELER:
+        hemsire = Hemsire(ad, kullanici, dahili=dahili, vardiya=vardiya, rol=rol)
         hemsire_idleri[kullanici] = db.hemsire_ekle(hemsire, DEMO_SIFRE)
 
     # Yataklar: (oda, yatak) -> id

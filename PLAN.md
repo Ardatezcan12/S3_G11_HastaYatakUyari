@@ -115,10 +115,10 @@ Arayüz prototipinde (MediSense.html) uygulandı. Gerçek uygulamada bu mantık 
 | Kritik | 45 sn sonrası | Kırmızı, "Tüm hemşirelere iletildi" |
 
 - Süre, uyarının başladığı andan "Müdahale edildi"ye basılana kadar geçen süredir. Hasta yatağa geri dönse de sayaç durmaz (madde 4'teki kilit kuralı).
-- İki eşik Ayarlar'dan değiştirilebilir. Kalıcı olması için `ayar` tablosunda ya da bir yapılandırma dosyasında tutulmalı. ☐ karar
+- İki eşik Ayarlar'dan değiştirilebilir. **Karar:** veritabanındaki `ayar` tablosunda (`hizli_sn`, `kritik_sn`) kalıcı tutulur; kayıt yoksa 15 / 45 sn kullanılır. Yalnızca **yönetici** değiştirebilir (madde 10). Sınırlar: hızlı 5–120 sn, kritik 10–300 sn, hızlı < kritik. Metotlar: `Veritabani.esikleri_getir()` / `esikleri_kaydet()`, köprüde `esikler()` / `esikleri_kaydet()`. ☑
 - Alarm sürerken ekranda canlı sayaç, hedefe kalan süre ve o anki grup görünür.
 - Müdahale kaydedilince grup uyarı geçmişine yazılır. Genel bakışta hedef sürede müdahale oranı ve grupların dağılımı gösterilir.
-- "Kritik" grubunda sadece ekranda mesaj var. Gerçekten başka hemşirelere bildirim gidecek mi? ☐ karar
+- "Kritik" grubunda başka hemşirelere bildirim gidecek mi? **Karar: evet**, ekip uyarı kanalıyla (`medisense/ortak_kanal.py`). Uyarıyı açan bilgisayar, kritik eşik aşılıp hâlâ müdahale yoksa kanala **bir kez** `"kritik"` mesajı gönderir. Diğer bilgisayarlarda alarm kritik seviyede görünür, uyarı sesi çalar ve "kritik süre aşıldı, müdahale bekleniyor" bildirimi çıkar. Müdahale edilince her yerde kapanır. ☑
 - Birim testi önerisi: 15, 16, 45, 46 sn sınır değerleri.
 
 ## 4c. Müdahale sonucu: hasta neden kalktı? — Öneri (Oğuz + Arda)
@@ -133,9 +133,9 @@ Arayüz prototipinde uygulandı. "Müdahale edildi"ye basınca alarm hemen kapan
 | `huzursuz` | Huzursuz / kafa karışıklığı |
 | `dusme` | Düştü. Ek alanlar: yaralanma (yok / hafif / ciddi), hekime bildirildi mi |
 | `yanlis` | Yanlış alarm (hasta yataktaydı) |
-| `diger` | Diğer (not zorunlu olmalı mı? ☐ karar) |
+| `diger` | Diğer. **Karar:** not zorunlu ☑ |
 
-- Not alanı isteğe bağlı, en fazla 200 karakter.
+- Not alanı isteğe bağlı, en fazla 200 karakter. **"Diğer" seçilince not zorunludur**: not yazılmadan Kaydet düğmesi açılmaz, `Veritabani.sonuc_kaydet` da boş notu reddeder.
 - "Sonra gir" ile pencere kapatılabilir. Sonucu girilmeyen kayıt geçmişte **Sonuç gir** düğmesiyle tamamlanır. Genel bakışta eksik sayısı görünür.
 - Genel bakışta "Yataktan kalkma nedenleri" dağılımı var. Düşmeler kırmızı.
 - `yanlis` sayısı sensör eşiğini ayarlamak için kullanılabilir (madde 4).
@@ -196,20 +196,22 @@ HTML'deki uyarı bandı tek ve 201/A'ya sabit yazılmış. İki yatak aynı anda
 Şemanın kendisi `sql/sema.sql` dosyasında, bütün sorgular `medisense/kayit.py` içindeki `Veritabani` sınıfında. Ayrıntılı sütunlar için şema dosyasına bakın.
 
 ```
-hemsire: id, ad_soyad, kullanici_adi UNIQUE, sifre_hash ("tuz$hash"), dahili, vardiya
+hemsire: id, ad_soyad, kullanici_adi UNIQUE, sifre_hash ("tuz$hash"), dahili, vardiya,
+         rol (hemsire|yonetici)                                         (madde 10)
 yatak:   id, oda_no, yatak_no, sensor_id, hemsire_id -> hemsire     UNIQUE (oda_no, yatak_no)
 hasta:   id, ad_soyad, yatak_id -> yatak, risk_seviyesi (dusuk|orta|yuksek),
          yatis_tarihi, taburcu_tarihi (NULL = yatıyor)
 uyari:   id, hasta_id -> hasta, yatak_id -> yatak, olusma_zamani,
          durum (bekliyor|mudahale_edildi), hemsire_id -> hemsire, mudahale_zamani,
          sonuc, yaralanma, hekime_bildirildi, not_metni                (madde 4c)
+ayar:    anahtar PRIMARY KEY, deger      hizli_sn, kritik_sn           (madde 4b)
 ```
 
 - Veritabanı dosyası OneDrive dışında: `%LOCALAPPDATA%\MediSense\hastane.db`. `MEDISENSE_DB` ortam değişkeniyle değiştirilebilir. WAL kullanılmıyor.
 - `PRAGMA foreign_keys = ON` her bağlantıda açılıyor. Her metot kendi bağlantısını açıp kapattığı için seri port thread'i de güvenle kullanabilir.
 - Yatak kimliği sayı. Arayüzdeki "201 / A" etiketi `oda_no` ve `yatak_no` sütunlarından oluşuyor, `yatak_bul("201", "A")` ile id'ye çevriliyor. Madde 2'deki `Yatak.yatak_id: str` buna göre uyarlanmalı (Oğuz).
 - Bir yatakta aynı anda tek hasta ve tek bekleyen uyarı olabilir. Bunu kısmi UNIQUE index'ler veritabanı düzeyinde sağlıyor.
-- Açık uyarısı olan hasta: **silinemez** (uyarı kaydı olan hiçbir hasta silinemez, taburcu edilir). Bekleyen uyarısı olan hasta taburcu da edilemez. ☐ ekip onayı
+- Açık uyarısı olan hasta: **silinemez** (uyarı kaydı olan hiçbir hasta silinemez, taburcu edilir). Bekleyen uyarısı olan hasta taburcu da edilemez, **yatağı da değiştirilemez** (uyarı eski yatakta açık kalırdı). Önce müdahale kaydı girilmelidir. **Karar** ☑
 - Uygulama yeniden açıldığında açık uyarılar `bekleyen_uyarilar()` ile geri yükleniyor (19 Aralık testi).
 - Örnek veri: `py -3.14 seed.py` veritabanını sıfırlayıp HTML'deki sahte kayıtları ekler. Demo kullanıcılar `selin` ve `emre`, parola `demo1234`.
 
@@ -219,6 +221,7 @@ uyari:   id, hasta_id -> hasta, yatak_id -> yatak, olusma_zamani,
 - Yatak (`sqlite3.Row` döner): `yatak_ekle`, `yatak_getir`, `yatak_bul`, `yataklari_listele` (yatan hasta ve hemşire adıyla), `yatak_guncelle`, `yatak_sil`
 - Hasta: `hasta_ekle`, `hasta_getir`, `hastalari_listele(sadece_yatanlar=True)`, `yataktaki_hasta`, `hasta_guncelle`, `taburcu_et`, `hasta_sil`
 - Uyarı (`sqlite3.Row` döner): `uyari_olustur(yatak_id) -> id | None` (bekleyen varsa onun id'si, boş yatakta `None`), `bekleyen_uyarilar()` (en eski üstte), `mudahale_edildi(uyari_id, hemsire_id)`, `sonuc_kaydet(...)`, `uyari_getir`, `uyari_gecmisi(limit)`. Satırlarda `oda_no`, `yatak_no`, `hasta_ad`, `hemsire_ad` ve müdahale süresi `sure_sn` de bulunur.
+- Ayar: `ayar_getir`, `ayar_kaydet`, `esikleri_getir() -> (hizli_sn, kritik_sn)`, `esikleri_kaydet(hizli_sn, kritik_sn)`
 - Hatalı işlemler (aynı kullanıcı adı, dolu yatak, kullanımdaki kaydı silme...) Türkçe mesajlı `ValueError` verir; arayüz bu mesajı doğrudan gösterebilir.
 
 ---
@@ -228,7 +231,11 @@ uyari:   id, hasta_id -> hasta, yatak_id -> yatak, olusma_zamani,
 19 Aralık'ta "yanlış giriş" testi var ama mantığı tanımlı değil.
 - Parola düz metin saklanmasın: `hashlib.pbkdf2_hmac` + tuz (ek paket gerekmez).
 - Yanlış girişte açık ve genel bir mesaj gösterilsin ("Kullanıcı adı veya parola hatalı").
-- Rol gerekli mi (hemşire / yönetici)? ☐ karar
+- Rol gerekli mi (hemşire / yönetici)? **Karar: evet**, `hemsire.rol` sütunu (`hemsire` | `yonetici`). ☑
+  - Yönetici: hemşire ekler, siler, herkesin bilgisini ve rolünü değiştirir, müdahale süresi eşiklerini değiştirir.
+  - Hemşire: hasta kayıtları ve uyarılar üzerinde tam yetkili; hemşire listesinde yalnızca kendi bilgilerini (ad, kullanıcı adı, dahili, vardiya, parola) düzenler, kendi rolünü değiştiremez.
+  - Sistemde en az bir yönetici kalır: son yönetici silinemez, hemşireye düşürülemez. İlk eklenen hemşire otomatik yönetici olur.
+  - Rol sütunu olmayan eski veritabanları açılışta güncellenir (veriler korunur, ilk hemşire yönetici olur). Demo: `selin` yönetici, `emre` hemşire.
 - Örnek kullanıcı ve parola README'de yazsın, gerçek bilgi kullanılmasın.
 
 ---

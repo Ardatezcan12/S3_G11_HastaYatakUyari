@@ -6,13 +6,16 @@
 --      Bu ayar Python tarafında (Veritabani._baglan) yapılır.
 
 -- Nöbetçi hemşireler. Parola düz metin değil, "tuz$hash" biçiminde saklanır.
+-- rol: 'yonetici' hemşire kayıtlarını ve müdahale süresi eşiklerini değiştirebilir (PLAN.md 10).
+-- Eski veritabanlarında rol sütunu yoksa Veritabani açılışta ekler.
 CREATE TABLE IF NOT EXISTS hemsire (
     id             INTEGER PRIMARY KEY,
     ad_soyad       TEXT NOT NULL,
     kullanici_adi  TEXT NOT NULL UNIQUE,
     sifre_hash     TEXT NOT NULL,
     dahili         TEXT,
-    vardiya        TEXT
+    vardiya        TEXT,
+    rol            TEXT NOT NULL DEFAULT 'hemsire' CHECK (rol IN ('hemsire', 'yonetici'))
 );
 
 -- Yataklar. Arayüzde "201 / A" olarak görünür.
@@ -63,3 +66,10 @@ CREATE TABLE IF NOT EXISTS uyari (
 -- Bir yatakta aynı anda yalnızca bir bekleyen uyarı olabilir (tek olay, tek kayıt).
 CREATE UNIQUE INDEX IF NOT EXISTS ix_uyari_yatakta_tek_bekleyen
     ON uyari (yatak_id) WHERE durum = 'bekliyor';
+
+-- Uygulama ayarları (anahtar-değer). Müdahale süresi eşikleri burada kalıcıdır (PLAN.md 4b):
+-- hizli_sn ve kritik_sn. Kayıt yoksa varsayılanlar (15 ve 45 sn) kullanılır.
+CREATE TABLE IF NOT EXISTS ayar (
+    anahtar  TEXT PRIMARY KEY,
+    deger    TEXT NOT NULL
+);

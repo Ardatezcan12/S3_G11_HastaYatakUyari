@@ -46,6 +46,13 @@ RISK_SEVIYELERI = ("dusuk", "orta", "yuksek")
 # Müdahale sonrası "Ne oldu?" kodları (PLAN.md 4c)
 UYARI_SONUCLARI = ("tuvalet", "su", "yuruyus", "huzursuz", "dusme", "yanlis", "diger")
 YARALANMA_DERECELERI = ("yok", "hafif", "ciddi")
+# Hemşire rolleri (PLAN.md 10). Yönetici hemşire kayıtlarını ve eşikleri değiştirebilir.
+ROLLER = ("hemsire", "yonetici")
+# Müdahale süresi eşikleri (PLAN.md 4b): varsayılanlar ve Ayarlar ekranındaki sınırlar.
+VARSAYILAN_HIZLI_SN = 15
+VARSAYILAN_KRITIK_SN = 45
+HIZLI_SN_ARALIGI = (5, 120)
+KRITIK_SN_ARALIGI = (10, 300)
 
 
 def _bos_metin(deger):
@@ -84,14 +91,24 @@ class Kisi(ABC):
 
 @dataclass
 class Hemsire(Kisi):
-    """Nöbetçi hemşire. Parola hash'i güvenlik için nesnede tutulmaz."""
+    """Nöbetçi hemşire. Parola hash'i güvenlik için nesnede tutulmaz.
+
+    rol "yonetici" ise hemşire kayıtlarını ve müdahale süresi eşiklerini değiştirebilir.
+    """
     kullanici_adi: str
     dahili: str | None = None
     vardiya: str | None = None
+    # id gibi yalnızca adıyla verilir: Hemsire("Selin Y.", "selin", rol="yonetici")
+    rol: str = field(default="hemsire", kw_only=True)
 
     def _ek_kurallar(self):
         if _bos_metin(self.kullanici_adi):
             raise ValueError("Kullanıcı adı boş olamaz.")
+        if self.rol not in ROLLER:
+            raise ValueError("Rol hemsire ya da yonetici olmalı.")
+
+    def yonetici_mi(self):
+        return self.rol == "yonetici"
 
 
 @dataclass
@@ -169,10 +186,34 @@ class Veritabani:
             baglanti.close()
 
     def _tablolari_olustur(self):
-        """sql/sema.sql dosyasını çalıştırır. Var olan tablolara dokunmaz."""
+        """sql/sema.sql dosyasını çalıştırır. Var olan tablolara dokunmaz.
+
+        Rol sütunu eklenmeden önce oluşturulmuş veritabanlarına sütunu ekler
+        (veriler korunur) ve sistemde en az bir yönetici olmasını sağlar.
+        """
         sema = SEMA_DOSYASI.read_text(encoding="utf-8")
         with self._baglan() as baglanti:
             baglanti.executescript(sema)
+            sutunlar = {satir["name"] for satir in baglanti.execute("PRAGMA table_info(hemsire)")}
+            if "rol" not in sutunlar:
+                baglanti.execute(
+                    "ALTER TABLE hemsire ADD COLUMN rol TEXT NOT NULL DEFAULT 'hemsire' "
+                    "CHECK (rol IN ('hemsire', 'yonetici'))"
+                )
+            self._yonetici_yoksa_ata(baglanti)
+
+    @staticmethod
+    def _yonetici_yoksa_ata(baglanti):
+        """Hiç yönetici yoksa ilk eklenen hemşireyi yönetici yapar (sistem kilitli kalmasın)."""
+        yonetici_var = baglanti.execute(
+            "SELECT 1 FROM hemsire WHERE rol = 'yonetici' LIMIT 1").fetchone()
+        if not yonetici_var:
+            baglanti.execute(
+                "UPDATE hemsire SET rol = 'yonetici' WHERE id = (SELECT MIN(id) FROM hemsire)")
+
+    @staticmethod
+    def _yonetici_sayisi(baglanti):
+        return baglanti.execute("SELECT COUNT(*) FROM hemsire WHERE rol = 'yonetici'").fetchone()[0]
 
     # ------------------------------------------------------------------
     # Hemşireler
@@ -188,19 +229,25 @@ class Veritabani:
             kullanici_adi=satir["kullanici_adi"],
             dahili=satir["dahili"],
             vardiya=satir["vardiya"],
+            rol=satir["rol"],
             id=satir["id"],
         )
 
     def hemsire_ekle(self, hemsire, sifre):
-        """Yeni hemşire ekler, oluşan id'yi nesneye yazar ve döndürür."""
+        """Yeni hemşire ekler, oluşan id'yi nesneye yazar ve döndürür.
+
+        Sistemde henüz yönetici yoksa eklenen hemşire yönetici olur.
+        """
         hemsire.dogrula()
         try:
             with self._baglan() as baglanti:
+                if self._yonetici_sayisi(baglanti) == 0:
+                    hemsire.rol = "yonetici"
                 imlec = baglanti.execute(
-                    "INSERT INTO hemsire (ad_soyad, kullanici_adi, sifre_hash, dahili, vardiya) "
-                    "VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO hemsire (ad_soyad, kullanici_adi, sifre_hash, dahili, vardiya, rol) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
                     (hemsire.ad_soyad, hemsire.kullanici_adi, sifre_hashle(sifre),
-                     hemsire.dahili, hemsire.vardiya),
+                     hemsire.dahili, hemsire.vardiya, hemsire.rol),
                 )
         except sqlite3.IntegrityError as hata:
             if "UNIQUE" in str(hata):
@@ -226,16 +273,22 @@ class Veritabani:
         return [self._satirdan_hemsire(satir) for satir in satirlar]
 
     def hemsire_guncelle(self, hemsire):
-        """Hemşirenin bilgilerini günceller (parola hariç). Kayıt bulunursa True döner."""
+        """Hemşirenin bilgilerini ve rolünü günceller (parola hariç). Kayıt bulunursa True döner.
+
+        Son yöneticinin rolü hemşireye düşürülemez.
+        """
         hemsire.dogrula()
         try:
             with self._baglan() as baglanti:
                 imlec = baglanti.execute(
-                    "UPDATE hemsire SET ad_soyad = ?, kullanici_adi = ?, dahili = ?, vardiya = ? "
-                    "WHERE id = ?",
+                    "UPDATE hemsire SET ad_soyad = ?, kullanici_adi = ?, dahili = ?, vardiya = ?, "
+                    "rol = ? WHERE id = ?",
                     (hemsire.ad_soyad, hemsire.kullanici_adi, hemsire.dahili,
-                     hemsire.vardiya, hemsire.id),
+                     hemsire.vardiya, hemsire.rol, hemsire.id),
                 )
+                # Son yönetici hemşireye düşürülürse işlem geri alınır.
+                if imlec.rowcount and self._yonetici_sayisi(baglanti) == 0:
+                    raise ValueError("Sistemde en az bir yönetici kalmalı.")
         except sqlite3.IntegrityError as hata:
             if "UNIQUE" in str(hata):
                 raise ValueError("Bu kullanıcı adı zaten kayıtlı.") from hata
@@ -255,10 +308,15 @@ class Veritabani:
         """Hemşireyi siler. Kayıt bulunursa True döner.
 
         Bir yatağa atanmış ya da bir uyarıya müdahale etmiş hemşire silinemez.
+        Son yönetici silinemez.
         """
         try:
             with self._baglan() as baglanti:
                 imlec = baglanti.execute("DELETE FROM hemsire WHERE id = ?", (hemsire_id,))
+                # Başka hemşire kaldıysa aralarında en az bir yönetici olmalı.
+                kalan = baglanti.execute("SELECT COUNT(*) FROM hemsire").fetchone()[0]
+                if imlec.rowcount and kalan and self._yonetici_sayisi(baglanti) == 0:
+                    raise ValueError("Son yönetici silinemez. Önce başka bir hemşireyi yönetici yapın.")
         except sqlite3.IntegrityError as hata:
             raise ValueError(
                 "Bu hemşire bir yatağa atanmış ya da uyarı kayıtlarında geçiyor, silinemez."
@@ -444,10 +502,27 @@ class Veritabani:
         return self._satirdan_hasta(satir)
 
     def hasta_guncelle(self, hasta):
-        """Hastanın bilgilerini günceller. Kayıt bulunursa True döner."""
+        """Hastanın bilgilerini günceller. Kayıt bulunursa True döner.
+
+        Bekleyen uyarısı olan hastanın yatağı değiştirilemez ve taburcu edilemez (PLAN.md 9):
+        uyarı eski yatakta açık kalır ve müdahale kaydı yanlış yatağa yazılırdı.
+        """
         hasta.dogrula()
         try:
             with self._baglan() as baglanti:
+                eski = baglanti.execute(
+                    "SELECT yatak_id, taburcu_tarihi FROM hasta WHERE id = ?", (hasta.id,)
+                ).fetchone()
+                bekleyen = baglanti.execute(
+                    "SELECT COUNT(*) FROM uyari WHERE hasta_id = ? AND durum = 'bekliyor'",
+                    (hasta.id,),
+                ).fetchone()[0]
+                if eski is not None and bekleyen and (
+                        eski["yatak_id"] != hasta.yatak_id
+                        or (eski["taburcu_tarihi"] is None and hasta.taburcu_tarihi is not None)):
+                    raise ValueError(
+                        "Bu hastanın bekleyen uyarısı var, önce müdahale edilmeli. "
+                        "Yatağı o zamana kadar değiştirilemez.")
                 imlec = baglanti.execute(
                     "UPDATE hasta SET ad_soyad = ?, yatak_id = ?, risk_seviyesi = ?, "
                     "yatis_tarihi = ?, taburcu_tarihi = ? WHERE id = ?",
@@ -598,6 +673,9 @@ class Veritabani:
             raise ValueError("Yaralanma yok, hafif ya da ciddi olmalı.")
         if not_metni is not None and len(not_metni) > 200:
             raise ValueError("Not en fazla 200 karakter olabilir.")
+        # "Diğer" tek başına bilgi vermediği için kısa bir açıklama zorunludur (PLAN.md 4c).
+        if sonuc == "diger" and _bos_metin(not_metni):
+            raise ValueError("'Diğer' seçildiğinde kısa bir not yazılmalı.")
         with self._baglan() as baglanti:
             imlec = baglanti.execute(
                 "UPDATE uyari SET sonuc = ?, yaralanma = ?, hekime_bildirildi = ?, "
@@ -605,6 +683,53 @@ class Veritabani:
                 (sonuc, yaralanma, 1 if hekime_bildirildi else 0, not_metni, uyari_id),
             )
         return imlec.rowcount == 1
+
+    # ------------------------------------------------------------------
+    # Ayarlar (anahtar-değer)
+    # ------------------------------------------------------------------
+
+    def ayar_getir(self, anahtar, varsayilan=None):
+        """Ayarın değerini metin olarak döndürür. Kayıt yoksa varsayilan."""
+        with self._baglan() as baglanti:
+            satir = baglanti.execute(
+                "SELECT deger FROM ayar WHERE anahtar = ?", (anahtar,)).fetchone()
+        return satir["deger"] if satir else varsayilan
+
+    def ayar_kaydet(self, anahtar, deger):
+        """Ayarı ekler ya da günceller."""
+        with self._baglan() as baglanti:
+            baglanti.execute(
+                "INSERT INTO ayar (anahtar, deger) VALUES (?, ?) "
+                "ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger",
+                (anahtar, str(deger)),
+            )
+
+    def esikleri_getir(self):
+        """Müdahale süresi eşiklerini (hizli_sn, kritik_sn) döndürür (PLAN.md 4b)."""
+        try:
+            hizli = int(self.ayar_getir("hizli_sn", VARSAYILAN_HIZLI_SN))
+            kritik = int(self.ayar_getir("kritik_sn", VARSAYILAN_KRITIK_SN))
+        except ValueError:  # elle bozulmuş kayıt
+            return VARSAYILAN_HIZLI_SN, VARSAYILAN_KRITIK_SN
+        return hizli, kritik
+
+    def esikleri_kaydet(self, hizli_sn, kritik_sn):
+        """Eşikleri kalıcı olarak kaydeder. Hızlı eşik kritik eşikten küçük olmalı."""
+        if not isinstance(hizli_sn, int) or not isinstance(kritik_sn, int):
+            raise ValueError("Eşikler tam sayı (saniye) olmalı.")
+        if not HIZLI_SN_ARALIGI[0] <= hizli_sn <= HIZLI_SN_ARALIGI[1]:
+            raise ValueError("Hızlı müdahale eşiği %d–%d sn arasında olmalı." % HIZLI_SN_ARALIGI)
+        if not KRITIK_SN_ARALIGI[0] <= kritik_sn <= KRITIK_SN_ARALIGI[1]:
+            raise ValueError("Kritik eşik %d–%d sn arasında olmalı." % KRITIK_SN_ARALIGI)
+        if hizli_sn >= kritik_sn:
+            raise ValueError("Hızlı müdahale eşiği kritik eşikten küçük olmalı.")
+        with self._baglan() as baglanti:
+            for anahtar, deger in (("hizli_sn", hizli_sn), ("kritik_sn", kritik_sn)):
+                baglanti.execute(
+                    "INSERT INTO ayar (anahtar, deger) VALUES (?, ?) "
+                    "ON CONFLICT(anahtar) DO UPDATE SET deger = excluded.deger",
+                    (anahtar, str(deger)),
+                )
 
     def uyari_gecmisi(self, limit=50):
         """Müdahale edilmiş uyarıları en yeni üstte olacak şekilde döndürür."""
