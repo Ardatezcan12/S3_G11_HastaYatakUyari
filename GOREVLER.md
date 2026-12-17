@@ -2,11 +2,12 @@
 
 17 Aralık 2026 · S3 G11
 
-Oğuz takip katmanını köprüye bağladı: hastanın yataktan kalktığına artık Python’daki `TakipYoneticisi` karar veriyor. Bu sürümü 201/A’da gerçek kartla denedik. Alarm, kırmızı LED ve buzzer birlikte çalıştı, USB çekilince ekranda **Bağlantı yok** göründü. Sırada iki bilgisayarlı prova, Windows denemesi ve teslim belgeleri var.
+Oğuz takip katmanını köprüye bağladı: hastanın yataktan kalktığına artık Python’daki `TakipYoneticisi` karar veriyor. Bu sürümü 201/A’da gerçek kartla denedik. Alarm, kırmızı LED ve buzzer birlikte çalıştı, USB çekilince ekranda **Bağlantı yok** göründü. İki bilgisayarlı provada uyarı iki taraftan da açılıp kapandı. Sırada tekrar eden alarm denemesi, Windows denemesi ve teslim belgeleri var.
 
 ## Birlikte yapacaklarımız
 
-- [ ] **Mert ve Arda** — Selin’in bilgisayarında uyarı açalım. Emre ikinci bilgisayardan müdahale etsin. Uygulamayı yeniden açtığımızda da geçmişte Emre’nin adını görmeliyiz.
+- [x] **Mert ve Arda** — İki bilgisayarla prova yaptık. Bir bilgisayarda açılan uyarı diğerinde de göründü ve iki taraftan da müdahale edilip kapatılabildi.
+- [ ] **Mert ve Arda** — Uygulamayı yeniden açınca Uyarı geçmişi’nde müdahaleyi yapan hemşirenin adının (ör. Emre) göründüğünü kontrol edelim.
 - [x] **Oğuz ve Mert** — Takip kodu bağlandıktan sonra 201/A testini gerçek sensörle tekrarladık. Hasta kalkınca alarm, LED ve buzzer çalıştı; USB çekilince **Bağlantı yok** göründü, takınca ölçüm geri geldi.
 - [ ] **Mert ve Oğuz** — Aynı yatakta tekrar eden alarmı ve hasta geri döndüğünde alarmın açık kaldığını iki bilgisayarlı provada da kontrol edelim.
 - [ ] **Hepimiz** — Windows bilgisayarda Arduino bağlantısını ve uygulamanın başka bir bilgisayarda kurulup çalışmasını deneyelim.
@@ -30,7 +31,8 @@ Oğuz takip katmanını köprüye bağladı: hastanın yataktan kalktığına ar
 - [x] README’ye kişisel yapay zekâ kullanım beyanımı ekledim.
 - [x] Takip katmanı bağlandıktan sonra 201/A’yı gerçek kartla yeniden denedim.
 - [x] [Arduino rehberini](arduino/README.md) ve [sensör UML’ini](docs/uml/sensor.md) yeni akışa göre güncelledim: ölçüm köprüden `TakipYoneticisi`’ne gidiyor, alarm `sensor_alarmi` sinyaliyle arayüze geliyor.
-- [ ] Değişen ekranları yeniden alıp `ekran_goruntuleri.pdf` ve `sunum.pdf` dosyalarını güncelleyeceğim.
+- [x] Değişen ekranları yeniden alıp `ekran_goruntuleri.pdf` (28 sayfa) ve `sunum.pdf` (10 slayt) dosyalarını güncelledim. Arduino bağlıyken, sensör uyarısı, **Bağlantı yok** ve **Sensör arızası** ekranlarını ekledim.
+- [ ] Oğuz’un değişikliğinden sonra veritabanından gelen **Genel bakış** ve **Uyarı geçmişi** ekranlarını yeniden alacağım.
 - [ ] Teslim günü son commit’ten sonra commit sayfalarını ve Contributors grafiğini `commit_gecmisi.pdf` dosyasında birleştireceğim. Üç teslim belgemi Arda’ya ileteceğim.
 - [ ] Sunumda `SensorKaynagi` kalıtımını, gerçek ölçümle simülasyonun nasıl ayrıldığını, okuma thread’ini, ortak uyarı kanalını ve USB kesilince ekranda ne değiştiğini göstereceğim.
 
