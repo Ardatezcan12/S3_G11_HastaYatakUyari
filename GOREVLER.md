@@ -60,7 +60,7 @@ Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 2
 - [x] Aynı yatakta ikinci uyarı açılmadığını, kısa hareketin alarm vermediğini ve alarmın hasta dönse de müdahaleye kadar sürdüğünü [Python testleriyle](tests/test_takip.py) doğruladım.
 - [x] Müdahale sonucunu `Uyari` sınıfına bağladım. Genel bakış ve geçmiş ekranları kayıtları veritabanından alıyor.
 - [x] Takip bölümünün [UML çizimini](docs/uml/takip.md), birleşik [sınıf diyagramını](sinif_diyagrami.pdf), README açıklamasını ve yapay zekâ kullanım beyanımı hazırladım.
-- [ ] Değişen ekranları Mert’e bildireceğim.
+- [x] Değişen ekranları Mert’e bildirdim. Genel bakış ekranı yeniden çekildi.
 - [ ] Sunumda hastanın geri dönmesiyle hemşirenin müdahalesi arasındaki farkı ve sayacın ne zaman durduğunu anlatacağım.
 
 ## Arayüzde çalışan özellikler
