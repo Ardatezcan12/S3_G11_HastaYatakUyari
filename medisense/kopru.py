@@ -18,6 +18,7 @@ Uyarılar ekipteki diğer bilgisayarlara da iletilir (medisense/ortak_kanal.py):
 arayüz uyari_paylas ile gönderir, başkalarından gelenler uzak_uyari sinyaliyle gelir.
 """
 import json
+import threading
 from dataclasses import asdict
 from datetime import datetime
 
@@ -76,6 +77,8 @@ class Kopru(QObject):
         self._cikis = None   # Arduino bağlıyken ArduinoCikis
         self._takip = None   # Arduino bağlıyken TakipYoneticisi
         self._yatak = None   # sensörün takılı olduğu Yatak
+        # Ölçüm thread'i ile ekran çağrıları takibi aynı anda değiştirmesin diye.
+        self._takip_kilidi = threading.Lock()
         self.kanal = kanal   # OrtakUyariKanali ya da None (kanal kapalı)
         if kanal is not None:
             kanal.olay_geldi = self._uzak_olay_ilet
@@ -390,7 +393,11 @@ class Kopru(QObject):
         """Her ölçümde okuma thread'inden çağrılır. Kararı TakipYoneticisi verir."""
         yatak, takip = self._yatak, self._takip
         self.arduino_olcum.emit(olcum.mesafe_cm if olcum.gecerli else -1.0)
-        if takip is not None and takip.olcum_geldi(yatak.yatak_id, olcum) is not None:
+        if takip is None:
+            return
+        with self._takip_kilidi:
+            uyari = takip.olcum_geldi(yatak.yatak_id, olcum)
+        if uyari is not None:  # sinyal kilit bırakıldıktan sonra yayınlanır
             self.sensor_alarmi.emit(ARDUINO_YATAGI)
 
     def _takibi_baslat(self):
@@ -405,7 +412,8 @@ class Kopru(QObject):
         """Yatakta yatan hastayı veritabanından alır. Yatak boşsa sensör alarm vermez."""
         if self._yatak is not None:
             hasta = self.db.yataktaki_hasta(self._yatak.yatak_id)
-            self._yatak.hasta_id = hasta.id if hasta else None
+            with self._takip_kilidi:
+                self._yatak.hasta_id = hasta.id if hasta else None
 
     @Slot(result=str)
     def sensor_durumu(self):
@@ -416,12 +424,14 @@ class Kopru(QObject):
         """
         if self._sensor is None:
             return self._basarili(None)
-        if not self._sensor.baglanti_var_mi():
-            self._takip.baglanti_koptu(self._yatak.yatak_id)
-        return self._basarili({
-            "durum": self._yatak.durum().value,
-            "hazir": self._takip.hazir_mi(self._yatak.yatak_id),
-        })
+        with self._takip_kilidi:
+            if not self._sensor.baglanti_var_mi():
+                self._takip.baglanti_koptu(self._yatak.yatak_id)
+            veri = {
+                "durum": self._yatak.durum().value,
+                "hazir": self._takip.hazir_mi(self._yatak.yatak_id),
+            }
+        return self._basarili(veri)
 
     @Slot(result=str)
     def sensor_uyarisini_kapat(self):
@@ -431,7 +441,8 @@ class Kopru(QObject):
         """
         if self._takip is not None:
             hemsire_id = self.aktif_hemsire.id if self.aktif_hemsire else None
-            self._takip.mudahale_edildi(self._yatak.yatak_id, hemsire_id, datetime.now())
+            with self._takip_kilidi:
+                self._takip.mudahale_edildi(self._yatak.yatak_id, hemsire_id, datetime.now())
         return self._basarili()
 
     @Slot(str, result=str)
