@@ -480,11 +480,25 @@ def uyari_zinciri_kontrolleri(d, db, pencere):
         assert (son["durum"], son["sonuc"]) == ("mudahale_edildi", "su"), dict(son)
         assert db.bekleyen_uyarilar() == []
 
+    def uzak_mudahale_dogru_hemsireye_yaziliyor():
+        # Oturumda Selin var, uyarıyı başka bilgisayardan Emre kapatıyor
+        d.js("raise('201B'); true")
+        uyari_id = d.bekle("S.alarms['201B'] && S.alarms['201B'].uyariId")
+        d.js("uzakUyari(JSON.stringify({tur: 'kapat', yatak: '201B', kim: 'Emre D.'})); true")
+        for _ in range(50):
+            uyari = db.uyari_getir(uyari_id)
+            if uyari["durum"] == "mudahale_edildi":
+                break
+            d.js("true")
+        assert uyari["durum"] == "mudahale_edildi", dict(uyari)
+        assert uyari["hemsire_ad"] == "Emre D.", dict(uyari)
+
     d.kontrol("Sensör alarmı (raise) veritabanında uyarı açıyor", sensor_alarmi_kayit_aciyor)
     d.kontrol("Müdahale edildi (resolve) veritabanına yazılıyor, hemşire Selin", mudahale_veritabanina_yaziliyor)
     d.kontrol("Ne oldu? formu (saveOutcome) veritabanına yazılıyor", sonuc_veritabanina_yaziliyor)
     d.kontrol("Müdahale edilen uyarı yeniden açılışta gelmiyor (bildirilen hata)", mudahale_edilen_yeniden_acilista_gelmiyor)
     d.kontrol("Hızlı müdahalede (id gelmeden) kayıt ve sonuç kaybolmuyor", hizli_mudahalede_kayit_kaybolmuyor)
+    d.kontrol("Başka bilgisayardan yapılan müdahale o hemşire adına yazılıyor", uzak_mudahale_dogru_hemsireye_yaziliyor)
 
 
 class KayitciKanal:

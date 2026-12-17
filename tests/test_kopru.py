@@ -247,6 +247,53 @@ class KopruTestleri(unittest.TestCase):
 
 
 @unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
+class KopruUzakMudahaleTestleri(unittest.TestCase):
+    """Uyarıyı başka bilgisayardaki hemşire kapatınca kayıt bu oturumun hemşiresine yazılmamalı."""
+
+    def setUp(self):
+        self.klasor = tempfile.TemporaryDirectory()
+        self.db = Veritabani(Path(self.klasor.name) / "test.db")
+        self.selin_id = self.db.hemsire_ekle(Hemsire("Selin Y.", "selin"), "demo1234")
+        self.emre_id = self.db.hemsire_ekle(Hemsire("Emre D.", "emre"), "demo1234")
+        yatak = self.db.yatak_ekle("201", "A")
+        self.db.hasta_ekle(Hasta("Deniz A.", yatak_id=yatak))
+        self.uyari_id = self.db.uyari_olustur(yatak)
+        self.kopru = Kopru(self.db)
+        self.kopru.giris("selin", "demo1234")
+
+    def tearDown(self):
+        self.klasor.cleanup()
+
+    def kaydedilen(self, kim):
+        self.assertTrue(cevap(self.kopru.uzak_mudahale_edildi(self.uyari_id, kim))["ok"])
+        satir = self.db.uyari_getir(self.uyari_id)
+        self.assertEqual(satir["durum"], "mudahale_edildi")
+        return satir["hemsire_id"]
+
+    def test_mudahale_eden_hemsire_yazilir(self):
+        self.assertEqual(self.kaydedilen("Emre D."), self.emre_id)
+
+    def test_taninmayan_isim_bos_kalir(self):
+        self.assertIsNone(self.kaydedilen("Ayşe K."))
+
+    def test_bos_isim_bos_kalir(self):
+        self.assertIsNone(self.kaydedilen(""))
+
+    def test_ayni_isimde_iki_hemsire_varsa_bos_kalir(self):
+        self.db.hemsire_ekle(Hemsire("Emre D.", "emre2"), "demo1234")
+        self.assertIsNone(self.kaydedilen("Emre D."))
+
+    def test_bu_bilgisayarda_oturum_kapaliyken_de_kaydedilir(self):
+        self.kopru.cikis()
+        self.assertEqual(self.kaydedilen("Emre D."), self.emre_id)
+
+    def test_kapali_uyari_tekrar_kapanmaz(self):
+        self.kopru.mudahale_edildi(self.uyari_id)
+        self.assertFalse(cevap(self.kopru.uzak_mudahale_edildi(self.uyari_id, "Emre D."))["ok"])
+        self.assertEqual(self.db.uyari_getir(self.uyari_id)["hemsire_id"], self.selin_id)
+
+
+@unittest.skipUnless(PYSIDE_VAR, "PySide6 kurulu değil")
 class KopruYetkiVeAyarTestleri(unittest.TestCase):
     """Rol yetkileri (PLAN.md 10), kalıcı eşikler (4b) ve "Diğer" notu (4c)."""
 

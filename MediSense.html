@@ -1024,7 +1024,7 @@ function resolve(k,uzak=null){
     toast(label(b)+' · '+(uzak?(uzak.kim||'Ekipten biri')+' müdahale etti':'müdahale ekibe bildirildi')+', '+s+' sn',lv)
     render();return
   }
-  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,outcome:null}
+  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,uzakKim:uzak?(uzak.kim||''):null,outcome:null}
   if(kopru)mudahaleyiKaydet(a,h)  // müdahale veritabanına yazılır (köprü)
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
@@ -1170,12 +1170,15 @@ function uyariyiKaydet(k){
     if(a.gecmis)mudahaleyiKaydet(a,a.gecmis)
   })
 }
-// "Müdahale edildi": giriş yapan hemşire adına kaydedilir. h, geçmiş listesindeki kayıttır.
+// "Müdahale edildi": giriş yapan hemşire adına, müdahale başka bilgisayarda yapıldıysa (h.uzakKim)
+// o hemşire adına kaydedilir. h, geçmiş listesindeki kayıttır.
 function mudahaleyiKaydet(a,h){
   a.gecmis=h
   if(!a.uyariId)return
   h.uyariId=a.uyariId
-  kopru.mudahale_edildi(a.uyariId,metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)})
+  const cevap=metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)}
+  if(h.uzakKim!==null)kopru.uzak_mudahale_edildi(a.uyariId,h.uzakKim,cevap)
+  else kopru.mudahale_edildi(a.uyariId,cevap)
   // "Ne oldu?" formu id gelmeden kaydedildiyse sonucu da şimdi yaz (köprü çağrıları sırayla işlenir)
   if(h.outcome)sonucuKaydet(h)
 }

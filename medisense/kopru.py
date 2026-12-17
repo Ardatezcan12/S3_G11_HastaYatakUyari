@@ -354,6 +354,21 @@ class Kopru(QObject):
             return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
         return self._basarili()
 
+    @Slot(int, str, result=str)
+    def uzak_mudahale_edildi(self, uyari_id, kim):
+        """Uyarıyı, başka bir bilgisayarda müdahale eden hemşire adına kapatır.
+
+        kim ortak kanaldan gelen ad soyaddır. Bu adla tek bir hemşire kayıtlıysa o yazılır;
+        kayıtlı değilse ya da aynı adla birden fazla hemşire varsa hemşire boş bırakılır.
+        Bu bilgisayarda oturumu açık olan hemşire yazılmaz, çünkü müdahaleyi o yapmadı.
+        Bu yüzden giriş de gerekmez.
+        """
+        eslesen = [h.id for h in self.db.hemsireleri_listele() if h.ad_soyad == kim]
+        hemsire_id = eslesen[0] if len(eslesen) == 1 else None
+        if not self.db.mudahale_edildi(uyari_id, hemsire_id):
+            return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
+        return self._basarili()
+
     # ------------------------------------------------------------------
     # Arduino (201/A yatağındaki HC-SR04, kırmızı LED ve buzzer)
     # ------------------------------------------------------------------
