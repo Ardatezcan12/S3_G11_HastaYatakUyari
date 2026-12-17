@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -610,6 +611,79 @@ def acik_karar_kontrolleri(d, db, pencere):
     d.kontrol("Hemşire: ekleyemiyor, silemiyor, yalnızca kendini düzenliyor, eşik kilitli", hemsire_yetkisi_sinirli)
 
 
+class SahteKart:
+    """Arduino yerine geçer: 0,1 saniyede bir `satir`ı gönderir, gelen komutları saklar."""
+
+    def __init__(self):
+        self.satir = "D,12.0"
+        self.komutlar = []
+
+    def readline(self):
+        time.sleep(0.1)
+        return (self.satir + "\n").encode("ascii") if self.satir else b""
+
+    def write(self, veri):
+        self.komutlar.append(veri.decode("ascii").strip())
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+
+def takip_kontrolleri(d, db, pencere):
+    """Sahte kart -> TakipYoneticisi -> arayüzde alarm -> müdahale -> yeniden izleme."""
+    kart = SahteKart()
+    pencere.kopru._seri_ac = lambda ad, hiz: kart
+
+    def kart_baglaniyor():
+        pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open && kayit.yataklar.length > 0")
+        d.js("for (const k of Object.keys(S.alarms)) { resolve(k); dlg.close() } true")
+        assert kopru_cagir(d, "arduino_bagla", "TEST")["ok"]
+        d.js("toggleUsbKopru(); true")  # köprü zaten bağlı, arayüz aynı bağlantıyı kullanır
+        assert d.bekle("usb.armed")  # hasta yatakta görüldü
+        assert d.js("Object.keys(S.alarms).length") == 0
+
+    def hasta_kalkinca_alarm():
+        kart.satir = "D,80.0"
+        assert d.bekle("S.alarms['201A'] && S.alarms['201A'].sensor && S.alarms['201A'].uyariId")
+        assert d.bekle("usb.durum === 'alarm'")
+        assert kart.komutlar[-1] == "A1", kart.komutlar
+        assert len(db.bekleyen_uyarilar()) == 1
+
+    def donunce_alarm_suruyor():
+        kart.satir = "D,12.0"
+        bitis = time.monotonic() + 2
+        while time.monotonic() < bitis:
+            d.bekle("true")
+            assert d.js("!!S.alarms['201A']")
+
+    def mudahale_kapatiyor():
+        d.js("resolve('201A'); dlg.close(); true")
+        assert d.bekle("usb.durum === 'izleniyor' && usb.armed")
+        assert kart.komutlar[-1] == "A0", kart.komutlar
+        assert db.bekleyen_uyarilar() == []
+
+    def ariza_ve_baglanti_ayri():
+        kart.satir = "D,-1"
+        assert d.bekle("document.querySelector('[data-usb]').textContent.includes('Sensör arızası')")
+        kart.satir = ""
+        assert d.bekle("document.querySelector('[data-usb]').textContent.includes('Bağlantı yok')")
+        assert d.js("Object.keys(S.alarms).length") == 0
+        kopru_cagir(d, "arduino_kes")
+
+    d.kontrol("Arduino bağlanınca hasta yatakta görülüyor", kart_baglaniyor)
+    d.kontrol("Hasta kalkınca TakipYoneticisi alarm açıyor (ekran, kayıt, buzzer)", hasta_kalkinca_alarm)
+    d.kontrol("Hasta dönse de alarm açık kalıyor", donunce_alarm_suruyor)
+    d.kontrol("Müdahale alarmı kapatıyor, izleme yeniden başlıyor", mudahale_kapatiyor)
+    d.kontrol("Sensör arızası ile bağlantı kopması ayrı gösteriliyor", ariza_ve_baglanti_ayri)
+
+
 def main():
     app = QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as klasor:
@@ -632,6 +706,8 @@ def main():
         uyari_zinciri_kontrolleri(d, db, pencere)
         print("Açık kararlar: Diğer notu, kalıcı eşikler, kritik çağrı, roller")
         acik_karar_kontrolleri(d, db, pencere)
+        print("Yataktan çıkış kararı (TakipYoneticisi)")
+        takip_kontrolleri(d, db, pencere)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()

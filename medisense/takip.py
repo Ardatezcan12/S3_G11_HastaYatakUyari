@@ -134,6 +134,10 @@ class TakipYoneticisi:
     def yatak(self, yatak_id):
         return self._yataklar[yatak_id]
 
+    def hazir_mi(self, yatak_id):
+        """Hasta yatakta görüldüyse True. Alarm ancak bundan sonra açılabilir."""
+        return self._izlemeler[yatak_id].hazir
+
     @staticmethod
     def _bolge_bul(olcum):
         """Ölçümün hangi bölgeye girdiğini söyler."""
@@ -182,4 +186,4 @@ class TakipYoneticisi:
     def aktif_uyarilar(self):
         """Açık uyarılar, en eskisi üstte."""
         acik = [y.acik_uyari for y in self._yataklar.values() if y.acik_uyari is not None]
-        return sorted(acik, key=lambda uyari: uyari.baslangic)
+        return sorted(acik, key=lambda uyari: uyari.baslangic)

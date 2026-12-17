@@ -9,11 +9,13 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from medisense.kayit import Hasta, Hemsire, Veritabani  # noqa: E402
+from medisense.sensor import Olcum  # noqa: E402
 
 PYSIDE_VAR = importlib.util.find_spec("PySide6") is not None
 if PYSIDE_VAR:
@@ -526,6 +528,67 @@ class KopruArduinoTestleri(unittest.TestCase):
         self.assertEqual(self.port.yazilanlar[-1], "A0")
         self.assertTrue(self.port.kapandi)
         self.assertEqual(cevap(self.kopru.arduino_alarm(True))["mesaj"], ARDUINO_BAGLI_DEGIL)
+
+    # --- TakipYoneticisi (yataktan çıkış kararı) ---
+
+    def takibi_kur(self, hasta_var=True):
+        """201/A yatağını hazırlar, kartı bağlar ve alarm sinyalini dinler."""
+        self.port.satirlar = []
+        self.yatak_id = self.db.yatak_ekle("201", "A")
+        if hasta_var:
+            self.db.hasta_ekle(Hasta("Deniz A.", yatak_id=self.yatak_id))
+        self.alarmlar = []
+        self.kopru.sensor_alarmi.connect(self.alarmlar.append)
+        self.zaman = datetime(2026, 12, 17, 10, 0, 0)
+        self.kopru.arduino_bagla("TEST")
+
+    def olc(self, cm, saniye):
+        """Karttan verilen süre boyunca 0,1 saniyede bir ölçüm gelmiş gibi yapar."""
+        for _ in range(saniye * 10 + 1):
+            self.kopru._olcum_ilet(Olcum(cm, self.zaman))
+            self.zaman += timedelta(seconds=0.1)
+
+    def sensor_durumu(self):
+        return cevap(self.kopru.sensor_durumu())["veri"]
+
+    def test_hasta_kalkinca_alarm_sinyali_bir_kez_gelir(self):
+        self.takibi_kur()
+        self.olc(12, 2)
+        self.olc(80, 10)
+        self.olc(12, 2)  # hasta dönse de alarm kilitli
+        self.assertEqual(self.alarmlar, ["201A"])
+        self.assertEqual(self.kopru._yatak.durum().value, "alarm")
+
+    def test_alarm_kapaninca_yeniden_alarm_verebilir(self):
+        self.takibi_kur()
+        for _ in range(2):
+            self.olc(12, 2)
+            self.olc(80, 4)
+            self.assertTrue(cevap(self.kopru.sensor_uyarisini_kapat())["ok"])
+        self.assertEqual(self.alarmlar, ["201A", "201A"])
+
+    def test_bos_yatakta_sensor_alarm_vermez_hasta_yatinca_verir(self):
+        self.takibi_kur(hasta_var=False)
+        self.olc(12, 2)
+        self.olc(80, 4)
+        self.assertEqual(self.alarmlar, [])
+        self.db.hasta_ekle(Hasta("Deniz A.", yatak_id=self.yatak_id))
+        self.kopru.baslangic_verisi()  # arayüz her kayıt değişikliğinde çağırır
+        self.olc(12, 2)
+        self.olc(80, 4)
+        self.assertEqual(self.alarmlar, ["201A"])
+
+    def test_sensor_durumu_ariza_ve_baglanti_yok(self):
+        self.assertIsNone(self.sensor_durumu())  # Arduino bağlı değil
+        self.takibi_kur()
+        self.assertEqual(self.sensor_durumu(), {"durum": "baglanti_yok", "hazir": False})
+        self.port.satirlar.append("H")
+        self.assertTrue(bekle(lambda: self.kopru._sensor.baglanti_var_mi()))
+        self.olc(12, 2)
+        self.assertEqual(self.sensor_durumu(), {"durum": "izleniyor", "hazir": True})
+        self.olc(None, 2)
+        self.assertEqual(self.sensor_durumu()["durum"], "ariza")
+        self.assertEqual(self.alarmlar, [])
 
 
 class SahteKanal:
