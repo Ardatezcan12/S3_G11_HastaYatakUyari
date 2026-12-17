@@ -824,7 +824,7 @@ function restartTest(){
 }
 function testPanel(){
   return '<label class="field">201/A · Masa testi<select '+(S.alarms['201A']?'disabled':'')+' onchange="usb.exitTest=this.value===&quot;exit&quot;;restartTest();render()">'+
-    '<option value="exit" '+(usb.exitTest?'selected':'')+'>Yatak çıkışı</option><option value="near" '+(!usb.exitTest?'selected':'')+'>Yaklaşma</option></select></label>'+
+    '<option value="exit" '+(usb.exitTest?'selected':'')+'>Yatak çıkışı</option><option value="near" '+(!usb.exitTest?'selected':'')+(kopru?' disabled':'')+'>Yaklaşma'+(kopru?' (yalnızca tarayıcıda)':'')+'</option></select></label>'+
     '<p>'+(usb.exitTest?'Önce 1 sn boyunca 20 cm veya daha yakın bir nesne göster. Sonra 3 sn boyunca en az 25 cm ölçülürse alarm başlar.':'Önce 1 sn boyunca en az 25 cm ölçülsün. Sonra 3 sn boyunca 20 cm veya daha yakın bir nesne göster.')+' Yankı alınmazsa süre sıfırlanır.</p>'
 }
 function testStage(){
@@ -868,14 +868,17 @@ function usbSample(line){
   const cm=modern?Number(modern[1]):Number(legacy[1])/58
   if(cm<2||cm>400){
     resetWindow()
-    usb.cm=null;usb.status='Ölçüm yok';paintUsb();return
+    usb.cm=null;usb.status=usb.durum==='ariza'?'Sensör arızası':'Ölçüm yok';paintUsb();return
   }
   usb.cm=cm
   const now=performance.now()
   const resting=usb.exitTest?cm<=20:cm>=25
   const moved=usb.exitTest?cm>=25:cm<=20
   if(!S.alarms['201A']){
-    if(!usb.armed){
+    if(usb.port?.kopru){
+      // Qt penceresinde kararı Python'daki TakipYoneticisi verir; burada yalnızca ekrandaki süre sayılır.
+      if(usb.armed)sustained(moved,3000,now)
+    }else if(!usb.armed){
       if(sustained(resting,1000,now)){
         usb.armed=true
         resetWindow()
@@ -894,6 +897,24 @@ function usbSample(line){
 function arduinoOlcumu(cm){
   if(usb.port?.kopru)usbSample('D,'+(cm<0?-1:cm))
 }
+// TakipYoneticisi hastanın kalktığına karar verdi (kopru.sensor_alarmi).
+function sensorAlarmi(k){
+  if(!usb.port?.kopru||S.alarms[k])return
+  resetWindow()
+  if(dlg.open&&!girisZorunlu)dlg.close()
+  raise(k,true)
+  alarmCommand(true)
+}
+// Yatağın durumunu TakipYoneticisi'nden alır: arıza ile bağlantı kopması ayrı gösterilir.
+function sensorDurumunuAl(){
+  kopru.sensor_durumu(metin=>{
+    const v=JSON.parse(metin).veri
+    if(!v||!usb.port?.kopru||!usb.mode&&Date.now()-usb.last<3000)return  // kart yeni bağlandı, ilk veri bekleniyor
+    usb.durum=v.durum;usb.armed=v.hazir
+    if(v.durum==='baglanti_yok'){usb.cm=null;usb.status='Bağlantı yok';resetWindow()}
+    paintUsb()
+  })
+}
 function toggleUsbKopru(){
   if(usb.port){
     if(S.alarms['201A']?.sensor){toast('Önce 201/A uyarısına müdahale et.','crit');return}
@@ -909,13 +930,9 @@ function toggleUsbKopru(){
     const c=JSON.parse(metin)
     usb.busy=false
     if(!c.ok){usb.status=c.mesaj;render();return}
-    Object.assign(usb,{port:{kopru:true,ad:c.veri.port},status:'Veri bekleniyor',cm:null,mode:'',last:Date.now(),armed:false})
+    Object.assign(usb,{port:{kopru:true,ad:c.veri.port},status:'Veri bekleniyor',cm:null,mode:'',last:Date.now(),armed:false,durum:''})
     resetWindow()
-    usb.watch=setInterval(()=>{
-      if(Date.now()-usb.last>3000){
-        usb.cm=null;usb.status='Sensör verisi yok';restartTest();paintUsb()
-      }
-    },500)
+    usb.watch=setInterval(sensorDurumunuAl,500)
     render()
   })
 }
@@ -1009,6 +1026,7 @@ function demo(){
 // Alarmı ekrandan kaldırır; başka alarm kalmadıysa sesi durdurur.
 function alarmiKaldir(k,dialogKapat=true){
   delete S.alarms[k]
+  if(kopru&&k==='201A')kopru.sensor_uyarisini_kapat(()=>{})  // takipteki kilit de açılır
   if(!Object.keys(S.alarms).length){reminderBus?.disconnect();tone.pause();tone.currentTime=0;cue("done")}
   if(dialogKapat&&dlg.open)dlg.close()
 }
@@ -1407,6 +1425,7 @@ if(typeof qt!=='undefined'&&qt.webChannelTransport&&typeof QWebChannel==='functi
   new QWebChannel(qt.webChannelTransport,kanal=>{
     kopru=kanal.objects.kopru
     kopru.arduino_olcum.connect(arduinoOlcumu)
+    kopru.sensor_alarmi.connect(sensorAlarmi)
     kopru.uzak_uyari.connect(uzakUyari)
     kopru.kanal_durumu.connect(bagli=>bildir(bagli?'Ekip uyarı kanalına bağlanıldı':'Ekip uyarı kanalı bağlantısı koptu, yeniden deneniyor'))
     girisZorunlu=true

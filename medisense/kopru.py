@@ -11,19 +11,21 @@ Veritabani'nın Türkçe ValueError mesajları olduğu gibi arayüze iletilir.
 
 Arduino da buradan bağlanır: Qt WebEngine tarayıcıdaki Web Serial'ı desteklemediği için
 seri port Python'da (medisense/sensor.py) açılır ve ölçümler arduino_olcum sinyaliyle
-arayüze gönderilir. Alarm kararını yine arayüz verir; köprü yalnızca ölçüm taşır ve
-LED/buzzer komutunu karta iletir.
+arayüze gönderilir. Hastanın yataktan kalktığına TakipYoneticisi (medisense/takip.py) karar
+verir; köprü ölçümü ona iletir, alarm açılırsa sensor_alarmi sinyaliyle arayüze haber verir.
 
 Uyarılar ekipteki diğer bilgisayarlara da iletilir (medisense/ortak_kanal.py):
 arayüz uyari_paylas ile gönderir, başkalarından gelenler uzak_uyari sinyaliyle gelir.
 """
 import json
 from dataclasses import asdict
+from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal, Slot
 
 from medisense.modeller import ROLLER, Hasta, Hemsire
 from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
+from medisense.takip import TakipYoneticisi, Yatak
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
 GIRIS_GEREKLI = "Bu işlem için önce giriş yapın."
@@ -35,6 +37,7 @@ ARDUINO_KOMUT_HATASI = "Arduino komutu gönderilemedi."
 
 # Kartın takılı olduğu yatak. Arayüz bu yatağı "201A" anahtarıyla tanır.
 ARDUINO_YATAGI = "201A"
+ARDUINO_ODA, ARDUINO_YATAK_NO = "201", "A"
 
 
 def _bos_mu(deger):
@@ -55,6 +58,9 @@ class Kopru(QObject):
     # Okuma thread'inden yayınlanır; Qt bunu arayüze ana thread üzerinden iletir.
     arduino_olcum = Signal(float)
 
+    # TakipYoneticisi hastanın yataktan kalktığına karar verince yayınlanır (yatak: "201A").
+    sensor_alarmi = Signal(str)
+
     # Başka bir bilgisayarda uyarı açılınca ya da kapanınca yayınlanır.
     # JSON metni: {"tur": "ac" | "kapat", "yatak": "201A", "kim": "Selin Y."}
     uzak_uyari = Signal(str)
@@ -68,6 +74,8 @@ class Kopru(QObject):
         self._seri_ac = seri_ac
         self._sensor = None  # Arduino bağlıyken ArduinoSensor
         self._cikis = None   # Arduino bağlıyken ArduinoCikis
+        self._takip = None   # Arduino bağlıyken TakipYoneticisi
+        self._yatak = None   # sensörün takılı olduğu Yatak
         self.kanal = kanal   # OrtakUyariKanali ya da None (kanal kapalı)
         if kanal is not None:
             kanal.olay_geldi = self._uzak_olay_ilet
@@ -106,7 +114,12 @@ class Kopru(QObject):
 
     @Slot(result=str)
     def baslangic_verisi(self):
-        """Arayüzün açılışta ihtiyaç duyduğu bütün kayıtları tek seferde verir."""
+        """Arayüzün açılışta ihtiyaç duyduğu bütün kayıtları tek seferde verir.
+
+        Arayüz her kayıt değişikliğinden sonra da bunu çağırır; sensörlü yatağın
+        hastası değiştiyse takip de burada güncellenir.
+        """
+        self._sensor_hastasini_guncelle()
         return self._basarili({
             "hastalar": [asdict(h) for h in self.db.hastalari_listele()],
             "hemsireler": [asdict(h) for h in self.db.hemsireleri_listele()],
@@ -374,7 +387,52 @@ class Kopru(QObject):
     # ------------------------------------------------------------------
 
     def _olcum_ilet(self, olcum):
+        """Her ölçümde okuma thread'inden çağrılır. Kararı TakipYoneticisi verir."""
+        yatak, takip = self._yatak, self._takip
         self.arduino_olcum.emit(olcum.mesafe_cm if olcum.gecerli else -1.0)
+        if takip is not None and takip.olcum_geldi(yatak.yatak_id, olcum) is not None:
+            self.sensor_alarmi.emit(ARDUINO_YATAGI)
+
+    def _takibi_baslat(self):
+        """Sensörlü yatak için yeni bir TakipYoneticisi kurar."""
+        kayit = self.db.yatak_bul(ARDUINO_ODA, ARDUINO_YATAK_NO)
+        self._yatak = Yatak(yatak_id=kayit["id"] if kayit else 0,
+                            oda_no=ARDUINO_ODA, yatak_no=ARDUINO_YATAK_NO)
+        self._sensor_hastasini_guncelle()
+        self._takip = TakipYoneticisi([self._yatak])
+
+    def _sensor_hastasini_guncelle(self):
+        """Yatakta yatan hastayı veritabanından alır. Yatak boşsa sensör alarm vermez."""
+        if self._yatak is not None:
+            hasta = self.db.yataktaki_hasta(self._yatak.yatak_id)
+            self._yatak.hasta_id = hasta.id if hasta else None
+
+    @Slot(result=str)
+    def sensor_durumu(self):
+        """Sensörlü yatağın durumunu verir. Arayüz bunu yarım saniyede bir sorar.
+
+        Veri: {"durum": "izleniyor" | "alarm" | "ariza" | "baglanti_yok" | "bos", "hazir": bool}
+        Arduino bağlı değilse veri None olur.
+        """
+        if self._sensor is None:
+            return self._basarili(None)
+        if not self._sensor.baglanti_var_mi():
+            self._takip.baglanti_koptu(self._yatak.yatak_id)
+        return self._basarili({
+            "durum": self._yatak.durum().value,
+            "hazir": self._takip.hazir_mi(self._yatak.yatak_id),
+        })
+
+    @Slot(result=str)
+    def sensor_uyarisini_kapat(self):
+        """Sensörlü yatağın alarmı ekrandan kalkınca takipteki kilidi de açar.
+
+        Müdahale kaydı ayrıca mudahale_edildi / uzak_mudahale_edildi ile yazılır.
+        """
+        if self._takip is not None:
+            hemsire_id = self.aktif_hemsire.id if self.aktif_hemsire else None
+            self._takip.mudahale_edildi(self._yatak.yatak_id, hemsire_id, datetime.now())
+        return self._basarili()
 
     @Slot(str, result=str)
     def arduino_bagla(self, port=""):
@@ -398,6 +456,7 @@ class Kopru(QObject):
         except Exception:  # port meşgul, izin yok ya da kart çekildi
             return self._hatali(ARDUINO_ACILAMADI)
 
+        self._takibi_baslat()
         self._cikis = ArduinoCikis(baglanti, ARDUINO_YATAGI)
         self._sensor = ArduinoSensor(ARDUINO_YATAGI, baglanti)
         self._sensor.olcum_geldi = self._olcum_ilet
@@ -410,7 +469,7 @@ class Kopru(QObject):
     def arduino_kes(self):
         """Alarmı karta kapattırır ve portu bırakır. Bağlı değilse bir şey yapmaz."""
         sensor, cikis = self._sensor, self._cikis
-        self._sensor = self._cikis = None
+        self._sensor = self._cikis = self._takip = self._yatak = None
         if cikis is not None:
             cikis.alarm_kapat(ARDUINO_YATAGI)
         if sensor is not None:
