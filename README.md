@@ -118,7 +118,7 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 
 | Üye | GitHub | Bölüm | Görevler | Teslim dosyaları |
 |---|---|---|---|---|
-| Mert Mustafa Arısoy | [mwerrtt](https://github.com/mwerrtt) | Arduino, sensör, arayüz ve sunum | Arduino haberleşmesi, sensör sınıfları ve kalıtım, simülasyon, bağlantı kesintileri ve geçersiz ölçümler, ortak uyarı kanalı | `ekran_goruntuleri.pdf`, `sunum.pptx`, `commit_gecmisi.pdf` |
+| Mert Mustafa Arısoy | [mwerrtt](https://github.com/mwerrtt) | Arduino, sensör, arayüz ve sunum | Arduino haberleşmesi, sensör sınıfları ve kalıtım, simülasyon, bağlantı kesintileri ve geçersiz ölçümler, ortak uyarı kanalı | `ekran_goruntuleri.pdf`, `sunum.pdf` veya `sunum.pptx`, `commit_gecmisi.pdf` |
 | Arda Tezcan | [Ardatezcan12](https://github.com/Ardatezcan12) | Veritabanı, kullanıcı yönetimi ve teslim paketi | SQLite ve tablo ilişkileri, foreign key ve veri bütünlüğü, hasta ve hemşire CRUD, kullanıcı doğrulama ve parola saklama, yetkilendirme, veri kalıcılığı | `README.md`, `veritabani.sql`, `hastane.db`, kod, teslim ZIP'i |
 | Oğuz Kaan Kutal | [oguzkaan35](https://github.com/oguzkaan35) | Yatak takibi, alarm yönetimi ve müdahale sistemi | Yatak ve uyarı sınıfları, alarm durumlarının yönetimi, müdahale süresi hesaplama, kritik eşikler, tekrarlayan alarm kontrolü | `medisense/takip.py`, `tests/test_takip.py`, `sinif_diyagrami.pdf` |
 
