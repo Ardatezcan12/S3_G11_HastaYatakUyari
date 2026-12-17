@@ -1,6 +1,22 @@
 # MediSense Arduino prototipi
 
-Bu sürüm bilgisayara mesafe gönderir ve bilgisayardan alarm komutu bekler. Tek başına çalışan 20 cm yakınlık demosundan farklıdır. Eğitim amaçlıdır. Chrome veya Edge ile [201/A yakınlık testini](../OKU.md) çalıştırabilirsiniz. Python bağlantısı henüz yoktur.
+MediSense bir ders prototipidir. UNO, HC-SR04 ölçümlerini USB üzerinden gönderir. Alarmı uygulama başlatır ve hemşire müdahaleyi kaydettiğinde kapatır.
+
+## Qt uygulamasında 201/A deneyi
+
+1. Kartta [MediSense yazılımı](medisense/medisense.ino) yüklüyken Arduino IDE’nin seri monitörünü ve portu kullanan diğer uygulamaları kapatın.
+2. [Kurulum adımlarını](../README.md) izleyip uygulamayı başlatın. Tek bilgisayarda prova yapacaksanız uygulamayı açmadan önce PowerShell’de `$env:MEDISENSE_KANAL="kapali"` komutunu çalıştırın ve aynı pencereden devam edin.
+3. **Arduino bağla** düğmesine basıp bağlantı durumunu kontrol edin. Qt penceresi, [Python köprüsü](../medisense/kopru.py) üzerinden kartla haberleşir. 201/A için mesafenin değiştiğini kontrol edin.
+4. Ayarlar ekranında **201/A · Masa testi** seçimini kontrol edin. Aşağıdaki iki denemede de yankı alınamazsa bekleme süresi sıfırlanır.
+
+| Deneme | Başlangıçta en az 1 saniye | Ardından en az 3 saniye |
+|---|---|---|
+| Yatak çıkışı | 20 cm veya daha yakın | 25 cm veya daha uzak |
+| Yaklaşma | 25 cm veya daha uzak | 20 cm veya daha yakın |
+
+Önce ikinci konumda bir saniye bekleyip geri dönün. Alarm açılmamalı. Tekrarda üç saniyeyi geçin. Ekrandaki uyarıyı, kırmızı LED’i ve buzzer’ı birlikte kontrol edin. Nesne geri geldiğinde uyarı açık kalmalı. **Müdahale edildi** düğmesiyle uyarıyı kapatın. USB’yi çıkarıp yeniden taktığınızda mesafenin güncellendiğini kontrol edin.
+
+**Uyarıyı dene** düğmesi arayüzü göstermek içindir. Masa deneyi, gerçek yatakta dönme ile yataktan çıkmayı güvenilir biçimde ayırt ettiğimizi göstermez.
 
 ## UNO bağlantıları
 
@@ -22,7 +38,7 @@ Buzzer’ın artı bacağı A12, eksi bacağı A15 üzerindedir. C8 ile A12 aras
 
 Kabloları değiştirirken USB ve harici beslemeyi çıkarın. Buzzer aktif tiptir: sabit HIGH ile en yüksek sesi verir, bu yüzden yazılım `tone()` kullanmaz. Akım değeri doğrulanmadı. Seri direnci çıkarmayın.
 
-## Bilgisayardan deneme
+## Arduino IDE ile kartı ayrı deneme
 
 1. Arduino IDE'de [medisense.ino](medisense/medisense.ino) dosyasını açıp UNO ve doğru portu seçin. Karta yükleyin.
 2. Seri monitörü 9600 baud, yeni satır (LF veya CRLF) ile açın. Portun açılması kartı sıfırlayabilir.
