@@ -9,3 +9,5 @@ __pycache__/
 # Veritabanı (asıl dosya OneDrive dışında, %LOCALAPPDATA%\MediSense\ içinde tutulur)
 *.db
 *.db-journal
+# Teslim için örnek verilerle hazırlanmış veritabanı
+!/hastane.db

@@ -22,7 +22,7 @@ from dataclasses import asdict
 
 from PySide6.QtCore import QObject, Signal, Slot
 
-from medisense.kayit import ROLLER, Hasta, Hemsire
+from medisense.modeller import ROLLER, Hasta, Hemsire
 from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
@@ -351,6 +351,21 @@ class Kopru(QObject):
         if not self._giris_yapildi_mi():
             return self._hatali(GIRIS_GEREKLI)
         if not self.db.mudahale_edildi(uyari_id, self.aktif_hemsire.id):
+            return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
+        return self._basarili()
+
+    @Slot(int, str, result=str)
+    def uzak_mudahale_edildi(self, uyari_id, kim):
+        """Uyarıyı, başka bir bilgisayarda müdahale eden hemşire adına kapatır.
+
+        kim ortak kanaldan gelen ad soyaddır. Bu adla tek bir hemşire kayıtlıysa o yazılır;
+        kayıtlı değilse ya da aynı adla birden fazla hemşire varsa hemşire boş bırakılır.
+        Bu bilgisayarda oturumu açık olan hemşire yazılmaz, çünkü müdahaleyi o yapmadı.
+        Bu yüzden giriş de gerekmez.
+        """
+        eslesen = [h.id for h in self.db.hemsireleri_listele() if h.ad_soyad == kim]
+        hemsire_id = eslesen[0] if len(eslesen) == 1 else None
+        if not self.db.mudahale_edildi(uyari_id, hemsire_id):
             return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
         return self._basarili()
 

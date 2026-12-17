@@ -4,6 +4,8 @@ MBP 207 · S3 G11 dönem projesi. Yataktan kalkan hastayı HC-SR04 ultrasonik se
 
 > Bu bir ders projesidir. **Gerçek hasta bilgisi girmeyin.** Veritabanındaki bütün kayıtlar uydurmadır.
 
+Depo: https://github.com/Ardatezcan12/S3_G11_HastaYatakUyari
+
 Ekip içi plan ve görevler: [OKU.md](OKU.md) · [PLAN.md](PLAN.md) · [GOREVLER.md](GOREVLER.md)
 
 ## Gereksinimler
@@ -58,7 +60,8 @@ Bunlar demo bilgileridir, gerçek bir parola değildir. Parolalar veritabanında
 ## Veritabanı
 
 - Dosya: `%LOCALAPPDATA%\MediSense\hastane.db`. Başka bir yol için `MEDISENSE_DB` ortam değişkeni kullanılır.
-- Şema: [sql/sema.sql](sql/sema.sql). Tablolar: `hemsire`, `yatak`, `hasta`, `uyari`.
+- Şema: [sql/sema.sql](sql/sema.sql). Tablolar: `hemsire`, `yatak`, `hasta`, `uyari`, `ayar`.
+- Teslim dosyaları: [veritabani.sql](veritabani.sql) (şema, örnek veri ve temel sorgular tek dosyada) ve [hastane.db](hastane.db) (örnek verilerle hazır veritabanı).
 - Örnek veri: [sql/ornek_veri.sql](sql/ornek_veri.sql). Tabloların, kuralların ve örnek sorguların açıklaması: [docs/SQL_belgesi.md](docs/SQL_belgesi.md).
 - Bütün sorgular `medisense/kayit.py` içindeki `Veritabani` sınıfındadır. Arayüz veritabanına doğrudan erişmez.
 - Hasta ve hemşire ekleme, düzenleme, silme; giriş; uyarı, müdahale ve sonuç kayıtları kalıcıdır. Uygulama kapatılıp açıldığında kayıtlar ve müdahale bekleyen uyarılar geri gelir.
@@ -74,7 +77,7 @@ MediSense.html  (görünüm, JavaScript)
 medisense/kopru.py   Kopru   (arayüzün çağırdığı metotlar)
       │                                   │                                   │
       ▼                                   ▼                                   ▼
-medisense/kayit.py                        medisense/sensor.py                 medisense/ortak_kanal.py
+medisense/kayit.py + modeller.py          medisense/sensor.py                 medisense/ortak_kanal.py
 Veritabani, Kisi, Hasta, Hemsire          ArduinoSensor, ArduinoCikis,        OrtakUyariKanali
       │                                   SeriBaglanti                        │
       ▼                                   ▼                                   ▼
@@ -103,7 +106,7 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 |---|---|
 | `main.py`, `baslat.bat` | Uygulamayı başlatır |
 | `MediSense.html` | Arayüz |
-| `medisense/` | Python paketi: `kayit.py` (kayıtlar, veritabanı), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `ortak_kanal.py` (ekiple uyarı paylaşımı), `takip.py` (uyarı ve müdahale süresi) |
+| `medisense/` | Python paketi: `modeller.py` (Kisi, Hasta, Hemsire), `kayit.py` (veritabanı erişimi), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `ortak_kanal.py` (ekiple uyarı paylaşımı), `takip.py` (uyarı ve müdahale süresi) |
 | `sql/sema.sql` | Veritabanı şeması |
 | `sql/ornek_veri.sql` | Örnek veri, SQL `INSERT` olarak |
 | `seed.py` | Aynı örnek veriyi veritabanına ekleyen betik |
@@ -113,8 +116,8 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 
 ## Ekip
 
-| Üye | Bölüm |
-|---|---|
-| Mert Mustafa Arısoy | Sensör okuma, simülasyon, Arduino |
-| Arda Tezcan | Hasta ve hemşire kayıtları, veritabanı, giriş, Python–arayüz köprüsü |
-| Oğuz Kaan Kutal | Yatak atamaları, uyarı ve müdahale süresi |
+| Üye | GitHub | Bölüm | Görevler | Teslim dosyaları |
+|---|---|---|---|---|
+| Mert Mustafa Arısoy | [mwerrtt](https://github.com/mwerrtt) | Arduino, sensör, arayüz ve sunum | Arduino haberleşmesi, sensör sınıfları ve kalıtım, simülasyon, bağlantı kesintileri ve geçersiz ölçümler, ortak uyarı kanalı | `ekran_goruntuleri.pdf`, `sunum.pptx`, `commit_gecmisi.pdf` |
+| Arda Tezcan | [Ardatezcan12](https://github.com/Ardatezcan12) | Veritabanı, kullanıcı yönetimi ve teslim paketi | SQLite ve tablo ilişkileri, foreign key ve veri bütünlüğü, hasta ve hemşire CRUD, kullanıcı doğrulama ve parola saklama, yetkilendirme, veri kalıcılığı | `README.md`, `veritabani.sql`, `hastane.db`, kod, teslim ZIP'i |
+| Oğuz Kaan Kutal | [oguzkaan35](https://github.com/oguzkaan35) | Yatak takibi, alarm yönetimi ve müdahale sistemi | Yatak ve uyarı sınıfları, alarm durumlarının yönetimi, müdahale süresi hesaplama, kritik eşikler, tekrarlayan alarm kontrolü | `medisense/takip.py`, `tests/test_takip.py`, `sinif_diyagrami.pdf` |

@@ -29,6 +29,11 @@ erDiagram
         TEXT sifre_hash
         TEXT dahili
         TEXT vardiya
+        TEXT rol
+    }
+    ayar {
+        TEXT anahtar PK
+        TEXT deger
     }
     yatak {
         INTEGER id PK
@@ -72,6 +77,7 @@ Sisteme giriş yapan nöbetçi hemşireler.
 | `sifre_hash` | TEXT | NOT NULL | `tuz$özet`, PBKDF2-HMAC. Parola düz metin saklanmaz. |
 | `dahili` | TEXT | | Telefon dahilisi |
 | `vardiya` | TEXT | | Örn. "Gündüz" |
+| `rol` | TEXT | NOT NULL, varsayılan `hemsire` | `hemsire` ya da `yonetici`. Yönetici hemşire kayıtlarını ve eşikleri değiştirir. |
 
 ### yatak
 
@@ -116,6 +122,15 @@ Yatak çıkış uyarıları ve müdahale kayıtları.
 
 Müdahale süresi ayrı bir sütunda tutulmaz. Sorgu sırasında iki zamanın farkı olarak hesaplanır (bkz. bölüm 4).
 
+### ayar
+
+Uygulama ayarları, anahtar-değer olarak. Diğer tablolara bağlı değildir.
+
+| Sütun | Tür | Kural | Açıklama |
+|---|---|---|---|
+| `anahtar` | TEXT | PK | `hizli_sn` ya da `kritik_sn` |
+| `deger` | TEXT | NOT NULL | Müdahale süresi eşiği, saniye. Kayıt yoksa 15 ve 45 kullanılır. |
+
 ## 2. Veri bütünlüğü kuralları
 
 **Veritabanı düzeyinde:**
@@ -141,6 +156,8 @@ Müdahale süresi ayrı bir sütunda tutulmaz. Sorgu sırasında iki zamanın fa
 
 - Uyarı kaydı olan hasta silinemez, taburcu edilir. Geçmiş kayıtlar böylece korunur. Silmeyi yabancı anahtar engeller; `hasta_sil` bu hatayı anlaşılır bir mesaja çevirir.
 - Müdahale bekleyen uyarısı olan hasta taburcu edilemez.
+- Sistemde en az bir yönetici kalır: son yönetici silinemez ve rolü düşürülemez.
+- Müdahale başka bir bilgisayardan yapıldıysa, o adla tek bir hemşire kayıtlıysa o yazılır, değilse `hemsire_id` boş kalır.
 - Yaralanma bilgisi yalnızca `sonuc = 'dusme'` olan kayda yazılabilir (`sonuc_kaydet`).
 - Boş yatak için uyarı açılmaz. Yatağın zaten bekleyen uyarısı varsa yeni kayıt açılmaz, var olanın id'si döner.
 - Kural ihlallerinde Türkçe mesajlı `ValueError` verilir. Arayüz bu mesajı kullanıcıya gösterir.
@@ -167,8 +184,8 @@ Uygulamayı bu dosyayla açmak için `MEDISENSE_DB` ortam değişkenine `deneme.
 
 | id | Ad | Kullanıcı adı | Dahili | Vardiya |
 |---|---|---|---|---|
-| 1 | Selin Y. | `selin` | 152 | Gündüz |
-| 2 | Emre D. | `emre` | 153 | Gündüz |
+| 1 | Selin Y. (yönetici) | `selin` | 152 | Gündüz |
+| 2 | Emre D. (hemşire) | `emre` | 153 | Gündüz |
 
 **Yataklar ve hastalar:**
 
@@ -251,5 +268,5 @@ Parola SQL'de karşılaştırılmaz. Kayıtlı `sifre_hash` içindeki tuzla giri
 
 - Konum: `%LOCALAPPDATA%\MediSense\hastane.db`. `MEDISENSE_DB` ortam değişkeniyle değiştirilebilir.
 - Dosya bilerek OneDrive dışında tutulur. Eşitleme SQLite dosyasını bozabilir.
-- `*.db` dosyaları `.gitignore` ile depoya alınmaz.
+- `*.db` dosyaları `.gitignore` ile depoya alınmaz. Tek istisna, teslim için örnek verilerle hazırlanmış [`hastane.db`](../hastane.db) dosyasıdır. Şema, örnek veri ve temel sorgular tek dosya olarak [`veritabani.sql`](../veritabani.sql) içindedir.
 - Kalıcılığın kanıtı: `tests/test_kayit.py` içindeki `test_guncelleme_kalici` bir hastayı günceller, veritabanını yeni bir bağlantıyla açar ve değişikliğin durduğunu doğrular.

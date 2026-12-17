@@ -12,7 +12,8 @@ SQL yazılmaz; bütün işlemler Veritabani sınıfının metotlarıyla yapılı
 """
 from datetime import datetime, timedelta
 
-from medisense.kayit import Hasta, Hemsire, Veritabani, varsayilan_db_yolu
+from medisense.kayit import Veritabani, varsayilan_db_yolu
+from medisense.modeller import Hasta, Hemsire
 
 # Demo giriş parolası (README'de yazacak, gerçek bir parola değildir)
 DEMO_SIFRE = "demo1234"
