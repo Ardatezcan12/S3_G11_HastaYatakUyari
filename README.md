@@ -131,3 +131,9 @@ Proje görsellerini ve animasyonlarını hazırlarken Gemini Nano Banana Pro 3 v
 Arduino ile MediSense arayüzü arasındaki iletişimi sağlayan Python köprüsünü kurarken Claude Opus 5.5 High’dan destek aldım. Projenin diğer bölümlerinde ise Claude’u yalnızca takıldığım bazı noktalarda kullandım.
 
 ChatGPT ve Codex’ten arayüz prototipi (`MediSense.html`), uyarı sesleri, Arduino prototip yazılımı, devre şeması ve donanım testleri için destek aldım. Projeyi incelerken hataların tespitinde ve test sonuçlarının yorumlanmasında da bu araçlardan yararlandım. Ekran görüntülerini, proje belgelerini ve sunum taslağını Codex desteğiyle hazırladım.
+
+### Arda Tezcan
+
+Projenin bana ait bölümlerini geliştirirken Claude ve Claude Code (Claude Opus 5.5, Claude Sonnet 5.5) kullandım. SQLite veritabanı katmanı, model sınıfları, kullanıcı girişi ve yetkilendirme ile Python–arayüz köprüsünün kodunun yazılmasında yoğun şekilde destek aldım.
+
+Testlerin yazılması, hataların bulunup düzeltilmesi (ortak uyarılarda müdahale eden hemşirenin yanlış kaydedilmesi dahil), `veritabani.sql` ve `hastane.db` dosyalarının hazırlanması, README, SQL belgesi ve UML diyagramı ile Git ve GitHub işlemlerinde de bu araçlardan yararlandım. Bunlar dışında bir yapay zekâ aracı kullanmadım.
