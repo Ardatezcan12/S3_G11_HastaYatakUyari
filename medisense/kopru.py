@@ -22,7 +22,7 @@ from dataclasses import asdict
 
 from PySide6.QtCore import QObject, Signal, Slot
 
-from medisense.kayit import ROLLER, Hasta, Hemsire
+from medisense.modeller import ROLLER, Hasta, Hemsire
 from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
