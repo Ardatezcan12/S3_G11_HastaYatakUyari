@@ -6,13 +6,15 @@ Bu belge Arda Tezcan'ın bölümündeki beş sınıfı gösterir:
 
 | Sınıf | Dosya | Görevi |
 |---|---|---|
-| `Kisi` | `medisense/kayit.py` | Hasta ve Hemsire'nin soyut taban sınıfı: ortak alanlar ve kurallar |
-| `Hasta` | `medisense/kayit.py` | Yatan hasta kaydı (veri sınıfı) |
-| `Hemsire` | `medisense/kayit.py` | Nöbetçi hemşire kaydı (veri sınıfı) |
+| `Kisi` | `medisense/modeller.py` | Hasta ve Hemsire'nin soyut taban sınıfı: ortak alanlar ve kurallar |
+| `Hasta` | `medisense/modeller.py` | Yatan hasta kaydı (veri sınıfı) |
+| `Hemsire` | `medisense/modeller.py` | Nöbetçi hemşire kaydı (veri sınıfı) |
 | `Veritabani` | `medisense/kayit.py` | SQLite erişimi. Projedeki bütün SQL burada. |
-| `Kopru` | `medisense/kopru.py` | Arayüzün (MediSense.html) QWebChannel ile çağırdığı metotlar |
+| `Kopru` | `medisense/kopru.py` | Arayüzün (MediSense.html) QWebChannel ile çağırdığı metotlar, Arduino bağlantısı |
 
-Gösterim: `+` herkese açık, `-` sınıf içi (Python'da `_` ile başlayan ad), `$` statik metot, `*` soyut metot. Boş uçlu üçgen ok kalıtımı gösterir. `Hasta` ve `Hemsire` kutularında yalnızca kendi alanları var; `ad_soyad`, `id` ve `dogrula()` `Kisi`'den gelir. Tablolar ve sütunlar için bkz. [SQL belgesi](../SQL_belgesi.md).
+`Kopru`'nun Arduino bölümünü (`arduino_olcum`, `arduino_bagla`, `arduino_kes`, `arduino_alarm`) ve ortak uyarı kanalı bölümünü (`kanal`, `uzak_uyari`, `kanal_durumu`, `uyari_paylas`) Mert yazdı. Diyagramda `sensor.py` ve `ortak_kanal.py` sınıfları yalnızca adlarıyla gösterildi; alanları ve metotları için bkz. [sensör UML'i](sensor.md).
+
+Gösterim: `+` herkese açık, `-` sınıf içi (Python'da `_` ile başlayan ad), `$` statik (sınıf düzeyi) üye, `*` soyut metot. Boş uçlu üçgen ok kalıtımı, dolu baklava sahipliği (bileşim) gösterir. `Hasta` ve `Hemsire` kutularında yalnızca kendi alanları var; `ad_soyad`, `id` ve `dogrula()` `Kisi`'den gelir. Tablolar ve sütunlar için bkz. [SQL belgesi](../SQL_belgesi.md).
 
 ## 1. Sınıf diyagramı
 
@@ -33,7 +35,9 @@ classDiagram
         +kullanici_adi: str
         +dahili: str | None
         +vardiya: str | None
+        +rol: str = "hemsire"
         -_ek_kurallar() None
+        +yonetici_mi() bool
     }
 
     class Hasta {
@@ -85,16 +89,33 @@ classDiagram
         +mudahale_edildi(uyari_id, hemsire_id, zaman=None) bool
         +sonuc_kaydet(uyari_id, sonuc, yaralanma, hekime_bildirildi, not_metni) bool
         +uyari_gecmisi(limit=50) list~Row~
+        -_yonetici_yoksa_ata(baglanti)$ None
+        -_yonetici_sayisi(baglanti)$ int
+        +ayar_getir(anahtar, varsayilan=None) str | None
+        +ayar_kaydet(anahtar, deger) None
+        +esikleri_getir() tuple
+        +esikleri_kaydet(hizli_sn, kritik_sn) None
     }
 
     class Kopru {
+        +arduino_olcum: Signal(float)$
+        +uzak_uyari: Signal(str)$
+        +kanal_durumu: Signal(bool)$
         +db: Veritabani
         +aktif_hemsire: Hemsire | None
-        +Kopru(veritabani, parent=None)
+        +kanal: OrtakUyariKanali | None
+        -_seri_ac
+        -_sensor: ArduinoSensor | None
+        -_cikis: ArduinoCikis | None
+        +Kopru(veritabani, parent=None, seri_ac=None, kanal=None)
         -_basarili(veri=None)$ str
         -_hatali(mesaj)$ str
         -_satirlar(satirlar)$ list~dict~
         -_giris_yapildi_mi() bool
+        -_yonetici_mi() bool
+        -_esikler() dict
+        +esikler() str
+        +esikleri_kaydet(hizli_sn, kritik_sn) str
         +baslangic_verisi() str
         +giris(kullanici_adi, sifre) str
         +cikis() str
@@ -106,15 +127,45 @@ classDiagram
         +yatak_icin_uyari_olustur(oda_no, yatak_no) str
         +uyari_olustur(yatak_id) str
         +mudahale_edildi(uyari_id) str
+        +uzak_mudahale_edildi(uyari_id, kim) str
         +sonuc_kaydet(uyari_id, bilgi_json) str
         +aktif_hemsire_id() str
+        -_olcum_ilet(olcum) None
+        +arduino_bagla(port="") str
+        +arduino_kes() str
+        +arduino_alarm(acik) str
+        -_uzak_olay_ilet(olay) None
+        +uyari_paylas(tur, yatak) str
     }
 
     class QObject {
         <<PySide6>>
     }
 
+    class ArduinoSensor {
+        <<sensor.py>>
+    }
+
+    class ArduinoCikis {
+        <<sensor.py>>
+    }
+
+    class SeriBaglanti {
+        <<sensor.py>>
+    }
+
     QObject <|-- Kopru : kalıtım
+    Kopru *-- "0..1" ArduinoSensor : _sensor
+    Kopru *-- "0..1" ArduinoCikis : _cikis
+    Kopru ..> SeriBaglanti : oluşturur
+    ArduinoSensor --> SeriBaglanti : okur
+    ArduinoCikis --> SeriBaglanti : yazar
+
+    class OrtakUyariKanali {
+        <<ortak_kanal.py>>
+    }
+
+    Kopru o-- "0..1" OrtakUyariKanali : kanal
     Kopru o-- "1" Veritabani : db
     Kopru --> "0..1" Hemsire : aktif_hemsire
     Kopru ..> Hasta : formdan oluşturur
@@ -128,6 +179,9 @@ classDiagram
 - `Kopru`, PySide6'nın `QObject` sınıfından türer. QWebChannel yalnızca `QObject` nesnelerini sayfaya tanıtabilir. `+` ile gösterilen metotların hepsi `@Slot` olarak işaretlidir ve arayüzden çağrılır.
 - `Kopru` bir `Veritabani` nesnesini kullanır ama onu kendisi oluşturmaz. Nesne dışarıdan, kurucuya verilir (`main.py`, testler). Bu yüzden ilişki toplama (aggregation) olarak çizildi. Testler aynı `Kopru` sınıfını geçici bir veritabanıyla çalıştırabilir.
 - Giriş yapan hemşire `Kopru.aktif_hemsire` alanında tutulur. Oturum yoksa `None` olur.
+- `Kopru`, `ArduinoSensor` ve `ArduinoCikis` nesnelerini kendisi oluşturur ve yok eder: `arduino_bagla` bir `SeriBaglanti` açıp ikisini aynı porta bağlar, `arduino_kes` alarmı kapatıp portu bırakır. Bu nesneler `Kopru` dışında yaşamadığı için ilişki bileşim (composition) olarak çizildi. Kart bağlı değilken iki alan da `None`'dır.
+- `arduino_olcum` bir Qt sinyalidir ve sınıf düzeyinde tanımlanır. `ArduinoSensor` okuma thread'inde her ölçümü `_olcum_ilet` ile bu sinyale verir; Qt ölçümü arayüze ana thread üzerinden iletir. Geçersiz ölçümde değer `-1` olur. Alarm kararını arayüz verir, `arduino_alarm` yalnızca LED ve buzzer komutunu karta iletir.
+- `Kopru`, ekipteki diğer bilgisayarlarla uyarı paylaşmak için bir `OrtakUyariKanali` kullanır. Kanal `main.py`'de oluşturulup kurucuya verilir; `MEDISENSE_KANAL=kapali` ise `None`'dır. Bu yüzden ilişki toplama (aggregation) olarak çizildi. Arayüz `uyari_paylas` ile uyarının açıldığını ya da kapandığını bildirir; başka bilgisayardan gelen olay `_uzak_olay_ilet` ile `uzak_uyari` sinyaline, bağlantı durumu `kanal_durumu` sinyaline verilir. Uzaktan gelen uyarı yerel veritabanına yazılmaz; kaydı, uyarıyı açan bilgisayar tutar.
 - `Veritabani`, tablo satırlarını `Hasta` ve `Hemsire` nesnelerine çevirir. Yatak ve uyarı satırları `sqlite3.Row` olarak döner, çünkü `Yatak` ve `Uyari` sınıfları Oğuz'un bölümündedir (`medisense/takip.py`).
 
 **Tasarım kararları**

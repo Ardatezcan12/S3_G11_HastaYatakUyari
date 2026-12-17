@@ -517,6 +517,8 @@ const names=["Genel bakış","Canlı takip","Hastalar","Hemşireler","Yataklar",
 const navIcons=['panel','bed','user','nurse','room','bell','set']
 let ME='Selin Y.'  // Qt penceresinde giriş yapan hemşirenin adıyla değişir
 let VARDIYA='Gündüz'  // giriş yapan hemşirenin vardiyası (profil kartında görünür)
+let ROL='yonetici',AKTIF_ID=null  // giriş yapanın rolü (hemsire | yonetici) ve id'si; tarayıcı demosunda yönetici
+const yonetici=()=>ROL==='yonetici'
 // Profil kartındaki yuvarlak için baş harfler: 'Selin Y.' -> 'SY'
 const basHarfler=ad=>ad.split(/\s+/).filter(Boolean).map(p=>p[0]).join('').slice(0,2).toLocaleUpperCase('tr')
 
@@ -612,6 +614,14 @@ function checkReminder(key,s){
   reminders.set(key,{title,target,from:s})
   reminderSound()
 }
+// Bu bilgisayarda açılan uyarı kritik eşiği aşınca diğer hemşirelere bir kez "kritik" çağrısı gider
+// (PLAN.md 4b). Başka bilgisayardan gelen uyarılar paylaşılmaz; çağrıyı o bilgisayar yapar.
+function kritikPaylas(k,s){
+  const a=S.alarms[k]
+  if(!kopru||a.uzak||a.kritikPaylasildi||s<=S.crit)return
+  a.kritikPaylasildi=true
+  kopru.uyari_paylas('kritik',k,()=>{})
+}
 function showReminders(){
   const box=$('#notice'),lines=[]
   for(const [key,item] of reminders){
@@ -639,6 +649,7 @@ function tick(){
   for(const k in S.alarms){
     const ms=Math.max(0,now-S.alarms[k].start),s=Math.floor(ms/1000),lv=level(s)
     checkReminder(k,s)
+    kritikPaylas(k,s)
     document.querySelectorAll('[data-timer="'+k+'"]').forEach(el=>{
       if(el.dataset.sec===String(s))return
       el.dataset.sec=s
@@ -684,7 +695,7 @@ function rail(){
   root.innerHTML='<div class="navtop">'+'<div class="brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="MediSense"> <defs><linearGradient id="jade" x2=".85" y2="1"><stop stop-color="#14a798"/><stop offset="1" stop-color="#07544f"/></linearGradient></defs> <rect width="64" height="64" rx="18" fill="url(#jade)"/> <path d="M8 40h8l6-22 9 30 8-25 5 17h11" stroke="#fff" stroke-width="5.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/> <circle cx="51" cy="17" r="5.2" fill="#a3ffdb"/></svg></span><b>MediSense</b></div>'+'<button id="railToggle" aria-label="'+toggleText+'" title="'+toggleText+'" aria-expanded="'+(smallNav.matches?mobileOpen:!compact)+'" aria-controls="links" onclick="menuToggle()">'+toolIcon(toggleIcon)+'<span>'+toggleText+'</span></button></div>'+
   '<div id="links"><div class="navgroup">İZLEME</div>'+item(0)+item(1)+item(5)+
   '<div class="navgroup">YÖNETİM</div>'+item(2)+item(3)+item(4)+
-  '<div class="navbottom">'+item(6)+'<button class="profile" aria-label="Giriş ekranı" title="Giriş ekranı" onclick="mobileOpen=false;rail();login()"><span class="who-av">'+esc(basHarfler(ME))+'</span><span class="identity">'+esc(ME)+'<small>Hemşire'+(VARDIYA?' · '+esc(VARDIYA):'')+'</small></span>'+svg('out',17)+'</button></div></div>'
+  '<div class="navbottom">'+item(6)+'<button class="profile" aria-label="Giriş ekranı" title="Giriş ekranı" onclick="mobileOpen=false;rail();login()"><span class="who-av">'+esc(basHarfler(ME))+'</span><span class="identity">'+esc(ME)+'<small>'+(yonetici()?'Yönetici':'Hemşire')+(VARDIYA?' · '+esc(VARDIYA):'')+'</small></span>'+svg('out',17)+'</button></div></div>'
 }
 function strip(){
   const keys=Object.keys(S.alarms).sort((a,b)=>S.alarms[a].start-S.alarms[b].start)
@@ -766,17 +777,29 @@ function list(i){
 
 function settings(){
   const calm=document.body.classList.contains('calm')
-  return '<h1>Ayarlar</h1><p class="lede">Değişiklikler bu oturumda geçerlidir.</p><div class="settings">'
+  // Eşikler Qt penceresinde veritabanına kaydedilir ve yalnızca yönetici değiştirebilir.
+  const esikKilitli=kopru&&!yonetici(),kilit=esikKilitli?' disabled':''
+  return '<h1>Ayarlar</h1><p class="lede">'+(kopru?'Müdahale süresi eşikleri veritabanına kaydedilir; diğer ayarlar bu oturumda geçerlidir.':'Değişiklikler bu oturumda geçerlidir.')+'</p><div class="settings">'
     +'<div class="panel wide"><div><h2>Arduino ve uyarı donanımı</h2>'+testPanel()+''+usbControls()+'<p class="note">'+(kopru?'Arduino’yu USB’ye takıp Arduino bağla’ya bas.':'Chrome veya Edge’de Arduino portunu seç.')+' Diğer yataklar simülasyondadır. Müdahale sonrası testi ilk adımdan tekrarla.</p></div><img alt="Arduino kartı ve HC-SR04 sensörü" src="'+img.sensor+'"></div>'
-    +'<div class="panel"><h2>Müdahale süresi hedefleri</h2><p>İlk süreye kadar müdahale hızlı sayılır. İkinci süre aşılınca uyarı kritik olur.</p><div class="inline"><label class="field">Hızlı müdahale<input aria-label="Hızlı müdahale üst sınırı, saniye" type="number" min="5" max="120" value="'+S.fast+'" onchange="setGoal(\'fast\',this.value)"></label><label class="field">Kritik eşik<input aria-label="Kritik eşik, saniye" type="number" min="10" max="300" value="'+S.crit+'" onchange="setGoal(\'crit\',this.value)"></label></div>'
+    +'<div class="panel"><h2>Müdahale süresi hedefleri</h2><p>İlk süreye kadar müdahale hızlı sayılır. İkinci süre aşılınca uyarı kritik olur.</p><div class="inline"><label class="field">Hızlı müdahale<input aria-label="Hızlı müdahale üst sınırı, saniye" type="number" min="5" max="120" value="'+S.fast+'"'+kilit+' onchange="setGoal(\'fast\',this.value)"></label><label class="field">Kritik eşik<input aria-label="Kritik eşik, saniye" type="number" min="10" max="300" value="'+S.crit+'"'+kilit+' onchange="setGoal(\'crit\',this.value)"></label></div>'
+    +(esikKilitli?'<p class="note" id="esikNot">Eşikleri yalnızca yönetici değiştirebilir.</p>':'')
+    +(kopru?'<p class="note">Kritik eşik aşılınca uyarı ekip kanalıyla diğer hemşirelerin ekranına da “kritik” olarak gider.</p>':'')
     +'<div class="scale"><div data-lv="fast">Hızlı<small>0–'+S.fast+' sn</small></div><div data-lv="late">Geç<small>'+(S.fast+1)+'–'+S.crit+' sn</small></div><div data-lv="crit">Kritik<small>'+(S.crit+1)+' sn ve üzeri</small></div></div></div>'
     +'<div class="panel"><h2>Uyarı</h2><label class="check"><input type="checkbox" role="switch" '+(S.sound?'checked':'')+' onchange="setAlarmAudio(this.checked)"><span>Bilgisayarda uyarı sesi çal<small>Bu ayar Arduino üzerindeki buzzer ve LED’i etkilemez.</small></span></label>'+reminderMenu()+soundPanel()+'<label class="check motion"><input aria-label="Hareketi azalt" type="checkbox" role="switch" '+(calm?'checked':'')+' onchange="document.body.classList.toggle(\'calm\',this.checked)"><span class="motion-pic" aria-hidden="true"><span class="moving">'+toolIcon('M2 12h4l3-8 5 16 3-8h5')+'</span><span class="paused">'+toolIcon('M8 5v14M16 5v14')+'</span></span><span class="motion-text">Hareketi azalt<small>Animasyonları durdurur. Uyarılar sabit renkte kalır.</small></span></label></div></div>'
 }
 
 function setGoal(k,v){
   v=Math.round(+v);if(!v)return
-  if(k==='fast')S.fast=Math.min(v,S.crit-1);else S.crit=Math.max(v,S.fast+1)
-  render()
+  let fast=S.fast,crit=S.crit
+  if(k==='fast')fast=Math.min(v,crit-1);else crit=Math.max(v,fast+1)
+  if(!kopru){S.fast=fast;S.crit=crit;render();return}
+  // Qt penceresinde eşikler kalıcıdır: önce veritabanına yazılır, sonra ekrana uygulanır.
+  kopru.esikleri_kaydet(fast,crit,metin=>{
+    const c=JSON.parse(metin)
+    if(c.ok){S.fast=c.veri.hizli_sn;S.crit=c.veri.kritik_sn;bildir('Eşikler kaydedildi: '+S.fast+' / '+S.crit+' sn')}
+    else bildir(c.mesaj)
+    render()
+  })
 }
 
 // Tarayıcıdaki 201/A yakınlık denemesi. Diğer yataklar simülasyonda.
@@ -1001,7 +1024,7 @@ function resolve(k,uzak=null){
     toast(label(b)+' · '+(uzak?(uzak.kim||'Ekipten biri')+' müdahale etti':'müdahale ekibe bildirildi')+', '+s+' sn',lv)
     render();return
   }
-  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,outcome:null}
+  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,uzakKim:uzak?(uzak.kim||''):null,outcome:null}
   if(kopru)mudahaleyiKaydet(a,h)  // müdahale veritabanına yazılır (köprü)
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
@@ -1022,6 +1045,17 @@ function uzakUyari(metin){
     bildir(label(b)+' · '+(o.kim?o.kim+' bilgisayarından':'ekipten')+' uyarı geldi')
   }else if(o.tur==='kapat'&&S.alarms[o.yatak]){
     resolve(o.yatak,{kim:o.kim})
+  }else if(o.tur==='kritik'){
+    // Kritik süre aşıldı ve hâlâ müdahale yok: herkes yardıma çağrılır.
+    // "ac" mesajı kaçırıldıysa (uygulama sonradan açıldı) alarm burada açılır; sayaç kritik
+    // eşiğin hemen üstünden başlar ki kart doğru seviyede (kritik) görünsün.
+    if(!S.alarms[o.yatak]){
+      raise(o.yatak,false,{kim:o.kim})
+      S.alarms[o.yatak].start=Date.now()-(S.crit+1)*1000
+    }
+    S.alarms[o.yatak].kritik=true
+    reminderSound()
+    toast(label(b)+' · kritik süre aşıldı, müdahale bekleniyor'+(o.kim?' ('+esc(o.kim)+')':''),'crit')
   }
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])
@@ -1035,23 +1069,27 @@ function outcomeCell(h){
 function askOutcome(h){
   const b=byKey(h.key),o=h.outcome||{}
   dlg.innerHTML='<h2>'+label(b)+' · Ne oldu?</h2><p class="note" style="margin:4px 0 0">'+b.patient+' · uyarı '+h.start+' · müdahale '+h.sec+' sn</p>'
-    +'<form id="whyForm" onchange="whyChanged()" onsubmit="event.preventDefault();saveOutcome('+history.indexOf(h)+')">'
+    +'<form id="whyForm" onchange="whyChanged()" oninput="whyChanged()" onsubmit="event.preventDefault();saveOutcome('+history.indexOf(h)+')">'
     +'<div class="why" role="radiogroup" aria-label="Yataktan kalkma nedeni">'+Object.entries(outcomes).map(([v,t])=>
       '<label class="'+(t.risk?'risk':'')+'"><input type="radio" name="why" value="'+v+'" '+(o.type===v?'checked':'')+'><span>'+t.name+(t.hint?'<small>'+t.hint+'</small>':'')+'</span></label>').join('')+'</div>'
     +'<div class="fall" '+(o.type==='dusme'?'':'hidden')+'><label class="field">Yaralanma<select name="injury">'+Object.entries(injuries).map(([v,t])=>'<option value="'+v+'" '+(o.injury===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
     +'<label class="check"><input type="checkbox" name="doctor" '+(o.doctor?'checked':'')+'><span>Hekime bildirildi<small>Düşme olayı nöbetçi hekime iletildi.</small></span></label></div>'
-    +'<label class="field">Not <span class="note" style="font-weight:500">(isteğe bağlı)</span><textarea name="note" maxlength="200" placeholder="Ör. Lavaboya giderken desteklendi">'+esc(o.note||'')+'</textarea></label>'
-    +'<div class="actions"><button type="button" onclick="dlg.close()">Sonra gir</button><button class="btn-main" id="whySave" '+(o.type?'':'disabled')+'>Kaydet</button></div></form>'
+    +'<label class="field">Not <span class="note" id="notZorunlu" style="font-weight:500">'+(o.type==='diger'?'(Diğer için zorunlu)':'(isteğe bağlı)')+'</span><textarea name="note" maxlength="200" placeholder="Ör. Lavaboya giderken desteklendi">'+esc(o.note||'')+'</textarea></label>'
+    +'<div class="actions"><button type="button" onclick="dlg.close()">Sonra gir</button><button class="btn-main" id="whySave" '+(sonucHazir(o.type,o.note)?'':'disabled')+'>Kaydet</button></div></form>'
   dlg.showModal()
 }
+// "Diğer" tek başına bilgi vermez; kısa bir not yazılmadan kaydedilemez (PLAN.md 4c).
+const sonucHazir=(tur,not)=>!!tur&&(tur!=='diger'||!!(not||'').trim())
 function whyChanged(){
   const f=$('#whyForm'),t=f.why.value
   f.querySelector('.fall').hidden=t!=='dusme'
-  $('#whySave').disabled=!t
+  $('#notZorunlu').textContent=t==='diger'?'(Diğer için zorunlu)':'(isteğe bağlı)'
+  f.note.required=t==='diger'
+  $('#whySave').disabled=!sonucHazir(t,f.note.value)
 }
 function saveOutcome(i){
   const f=$('#whyForm'),h=history[i],type=f.why.value
-  if(!h||!type)return
+  if(!h||!sonucHazir(type,f.note.value))return
   h.outcome={type,note:f.note.value.trim()}
   if(type==='dusme')Object.assign(h.outcome,{injury:f.injury.value,doctor:f.doctor.checked})
   if(kopru)sonucuKaydet(h)  // sonuç veritabanına yazılır (köprü)
@@ -1098,7 +1136,9 @@ function verileriYukle(sonra){
     if(!c.ok){bildir(c.mesaj);return}
     Object.assign(kayit,{hastalar:c.veri.hastalar,hemsireler:c.veri.hemsireler,yataklar:c.veri.yataklar})
     // Giriş yapan hemşire kendi bilgisini değiştirdiyse profil kartı da güncellensin
-    if(c.veri.aktif_hemsire){ME=c.veri.aktif_hemsire.ad_soyad;VARDIYA=c.veri.aktif_hemsire.vardiya||''}
+    if(c.veri.aktif_hemsire){const a=c.veri.aktif_hemsire;ME=a.ad_soyad;VARDIYA=a.vardiya||'';ROL=a.rol||'hemsire';AKTIF_ID=a.id}
+    // Müdahale süresi eşikleri veritabanındaki ayar tablosundan gelir (kalıcı)
+    if(c.veri.esikler){S.fast=c.veri.esikler.hizli_sn;S.crit=c.veri.esikler.kritik_sn}
     yataklariGuncelle()
     if(sonra)sonra(c.veri)
     render()
@@ -1130,12 +1170,15 @@ function uyariyiKaydet(k){
     if(a.gecmis)mudahaleyiKaydet(a,a.gecmis)
   })
 }
-// "Müdahale edildi": giriş yapan hemşire adına kaydedilir. h, geçmiş listesindeki kayıttır.
+// "Müdahale edildi": giriş yapan hemşire adına, müdahale başka bilgisayarda yapıldıysa (h.uzakKim)
+// o hemşire adına kaydedilir. h, geçmiş listesindeki kayıttır.
 function mudahaleyiKaydet(a,h){
   a.gecmis=h
   if(!a.uyariId)return
   h.uyariId=a.uyariId
-  kopru.mudahale_edildi(a.uyariId,metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)})
+  const cevap=metin=>{const c=JSON.parse(metin);if(!c.ok)bildir(c.mesaj)}
+  if(h.uzakKim!==null)kopru.uzak_mudahale_edildi(a.uyariId,h.uzakKim,cevap)
+  else kopru.mudahale_edildi(a.uyariId,cevap)
   // "Ne oldu?" formu id gelmeden kaydedildiyse sonucu da şimdi yaz (köprü çağrıları sırayla işlenir)
   if(h.outcome)sonucuKaydet(h)
 }
@@ -1159,15 +1202,18 @@ function bildir(metin){
   toast(esc(metin),'fast')
   $('#toast .level')?.remove()
 }
+const rolAdi={hemsire:'Hemşire',yonetici:'Yönetici'}
 function kayitListesi(i){
   const hasta=i===2
-  const basliklar=hasta?['Hasta','Oda / Yatak','Risk','Yatış']:['Hemşire','Kullanıcı adı','Dahili','Vardiya']
+  const basliklar=hasta?['Hasta','Oda / Yatak','Risk','Yatış']:['Hemşire','Kullanıcı adı','Dahili','Vardiya','Rol']
+  // Hemşire kayıtlarını yönetici yönetir; hemşire yalnızca kendi satırını düzenleyebilir (PLAN.md 10).
+  const ekleyebilir=hasta||yonetici(),silebilir=ekleyebilir,duzenleyebilir=id=>hasta||yonetici()||id===AKTIF_ID
   const satirlar=hasta
     ?kayit.hastalar.map(h=>({id:h.id,hucreler:[h.ad_soyad,yatakEtiketi(h.yatak_id),riskAdi[h.risk_seviyesi]||h.risk_seviyesi,gunAy(h.yatis_tarihi)]}))
-    :kayit.hemsireler.map(h=>({id:h.id,hucreler:[h.ad_soyad,h.kullanici_adi,h.dahili||'—',h.vardiya||'—']}))
-  return '<h1>'+names[i]+'</h1><p class="lede">Değişiklikler veritabanına kaydedilir.</p><div class="card"><div class="card-head"><h2>Kayıtlar</h2><button class="btn-main" onclick="edit(-1)">Yeni kayıt</button></div><table><tr>'+basliklar.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
+    :kayit.hemsireler.map(h=>({id:h.id,hucreler:[h.ad_soyad,h.kullanici_adi,h.dahili||'—',h.vardiya||'—',rolAdi[h.rol]||h.rol]}))
+  return '<h1>'+names[i]+'</h1><p class="lede">Değişiklikler veritabanına kaydedilir.</p><div class="card"><div class="card-head"><h2>Kayıtlar</h2>'+(ekleyebilir?'<button class="btn-main" onclick="edit(-1)">Yeni kayıt</button>':'<span class="note">Hemşire eklemek ve silmek yönetici yetkisi ister.</span>')+'</div><table><tr>'+basliklar.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
     +(satirlar.length?'':'<tr><td colspan="'+(basliklar.length+1)+'">Kayıt yok.</td></tr>')
-    +satirlar.map(r=>'<tr data-id="'+r.id+'">'+r.hucreler.map(t=>'<td>'+esc(t)+'</td>').join('')+'<td style="text-align:right"><button onclick="edit('+r.id+')">Düzenle</button> <button class="btn-danger" onclick="edit('+r.id+',true)">Sil</button></td></tr>').join('')+'</table></div>'
+    +satirlar.map(r=>'<tr data-id="'+r.id+'">'+r.hucreler.map(t=>'<td>'+esc(t)+'</td>').join('')+'<td style="text-align:right">'+(duzenleyebilir(r.id)?'<button onclick="edit('+r.id+')">Düzenle</button>':'')+(silebilir?' <button class="btn-danger" onclick="edit('+r.id+',true)">Sil</button>':'')+'</td></tr>').join('')+'</table></div>'
 }
 // Ekleme, düzenleme ya da silme penceresi. id null ise yeni kayıt.
 function kayitFormu(i,id,del){
@@ -1197,6 +1243,7 @@ function kayitFormu(i,id,del){
     if(k?.vardiya&&!vardiyalar.some(([v])=>v===k.vardiya))vardiyalar.push([k.vardiya,k.vardiya])
     govde=alan('Ad soyad','fAd',k?.ad_soyad)+alan('Kullanıcı adı','fKullanici',k?.kullanici_adi)
       +'<div class="inline">'+alan('Dahili','fDahili',k?.dahili)+secim('Vardiya','fVardiya',vardiyalar,k?.vardiya||'Gündüz')+'</div>'
+      +(yonetici()?secim('Rol','fRol',Object.entries(rolAdi),k?.rol||'hemsire'):'')
       +alan('Parola','fSifre','','password',k?'Değiştirmek istemiyorsanız boş bırakın':'Zorunlu')
   }
   dlg.innerHTML='<form onsubmit="kayitKaydet('+i+','+(k?id:'null')+');return false"><h2>'+(k?'Kaydı düzenle':'Yeni kayıt')+'</h2>'+govde+hataP
@@ -1208,7 +1255,7 @@ function kayitKaydet(i,id){
   const hasta=i===2
   const bilgi=hasta
     ?{id,ad_soyad:$('#fAd').value,yatak_id:$('#fYatak').value,risk_seviyesi:$('#fRisk').value}
-    :{id,ad_soyad:$('#fAd').value,kullanici_adi:$('#fKullanici').value,dahili:$('#fDahili').value,vardiya:$('#fVardiya').value,sifre:$('#fSifre').value}
+    :{id,ad_soyad:$('#fAd').value,kullanici_adi:$('#fKullanici').value,dahili:$('#fDahili').value,vardiya:$('#fVardiya').value,rol:$('#fRol')?.value,sifre:$('#fSifre').value}
   kayitIslemi(hasta?'hasta_kaydet':'hemsire_kaydet',JSON.stringify(bilgi),(id?'Kayıt güncellendi: ':'Kayıt eklendi: ')+bilgi.ad_soyad.trim())
 }
 function kayitSil(i,id){
@@ -1263,6 +1310,7 @@ function girisYap(){
     }
     ME=c.veri.ad_soyad
     VARDIYA=c.veri.vardiya||''
+    ROL=c.veri.rol||'hemsire';AKTIF_ID=c.veri.id
     const ilkGiris=girisZorunlu
     girisZorunlu=false
     dlg.close()

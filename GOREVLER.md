@@ -1,96 +1,71 @@
-# MediSense | Görev listesi
+# MediSense görev listesi
 
-Herkes kendi bölümünü işaretlesin. Biten maddeyi `[x]` yapıp aynı commit'te gönderin. Ayrıntılar parantez içindeki PLAN.md maddelerinde.
+17 Aralık 2026 · S3 G11
 
-> Son güncelleme: 15 Aralık akşamı.
+201/A yatağında sensörü, ekrandaki uyarıyı ve buzzer’ı birlikte denedik. USB’yi çıkarıp tekrar taktığımızda bağlantı geri geldi. Arda uzaktan müdahale kaydını güncelledi. Sırada iki bilgisayarlı prova ve Python takip katmanının entegrasyonu var.
 
-**Durum özeti:** Arduino yazılımı, devre şeması ve arayüz prototipi hazır. Arayüzde sensör bağlantısı, müdahale süresi ve müdahale sonucu kaydı (Ne oldu?) çalışıyor. Ancak hepsi tarayıcıdaki JavaScript'te. **Python sınıflarının hiçbiri yazılmadı.** Üretilen arayüz kodu OOP katkısı sayılmadığı için not alacak kısım hâlâ önümüzde.
+## Birlikte yapacaklarımız
 
----
+- [ ] **Mert ve Arda** — Selin’in bilgisayarında uyarı açalım. Emre ikinci bilgisayardan müdahale etsin. Uygulamayı yeniden açtığımızda da geçmişte Emre’nin adını görmeliyiz.
+- [ ] **Oğuz ve Mert** — Oğuz takip kodunu bağladıktan sonra 201/A testini gerçek sensörle tekrarlayalım. Kısa hareket alarm başlatmamalı. Hasta geri döndüğünde açık alarm sürmeli ve aynı olay için ikinci kayıt açılmamalı.
+- [ ] **Hepimiz** — ieüLearn’de teslimin tam olarak saat kaçta kapandığını kontrol edelim.
 
-## Ortak (15 Aralık, bu akşam)
+## Mert Mustafa Arısoy
 
-- [x] Python ↔ arayüz yöntemi: QWebChannel. Köprü `medisense/kopru.py` (madde 1)
-- [ ] Sınıf iskeleti kabul edilsin ve `medisense/` paketine boş gövdelerle konsun (madde 2)
-- [ ] ieüLearn kapanış saati öğrenilsin (madde 13)
-- [ ] Açık kararlar:
-  - [ ] Kritik eşik aşılınca gerçekten başka hemşirelere bildirim gidecek mi? (madde 4b)
-  - [ ] Müdahale süresi eşikleri nerede kalıcı tutulacak: `ayar` tablosu mu, dosya mı? (madde 4b)
-  - [ ] Müdahale sonucunda "Diğer" seçilince not zorunlu mu? (madde 4c)
-  - [ ] Açık uyarısı olan hasta silinmek istenirse ne olacak? (madde 9)
-  - [ ] Hemşire / yönetici rolü gerekli mi? (madde 10)
+### Sensör ve Arduino
 
----
+- [x] HC-SR04’ü, iki LED’i ve buzzer’ı UNO’ya bağladım. [Devre şemasını ve bağlantı adımlarını](arduino/README.md) hazırladım.
+- [x] [Sensör kodunda](medisense/sensor.py) gerçek karttan ve simülasyondan gelen ölçümleri aynı biçimde okuyabiliyorum. Geçersiz ölçümleri ayrıca işaretliyorum.
+- [x] Qt penceresindeki **Arduino bağla** düğmesiyle kartın seri portunu açabiliyorum. Tarayıcıdan da 201/A için masa testi yapılabiliyor.
+- [x] Gerçek sensörle alarmı tetikledim. Uygulamadaki uyarı, kırmızı LED ve buzzer birlikte çalıştı.
+- [x] Masa testinde 20 cm ve 25 cm eşiklerini ve 3 saniyelik bekleme süresini doğruladım.
+- [x] USB’yi çıkarıp yeniden taktım. Uygulama kartla tekrar bağlantı kurdu.
+- [x] Kart bağlı olmadan açıldığında üst çubukta **Simülasyon** görünüyor. Ayarlar ekranından masa testi seçilebiliyor.
+- [x] Uyarıların açıldığını, kapandığını ve kritik süreyi aştığını diğer bilgisayarlara ileten [ortak kanalı](medisense/ortak_kanal.py) ekledim.
+- [x] [Sensör testlerini](tests/test_sensor.py), [kartla deneme betiğini](arduino/sensor_dene.py) ve [UML çizimini](docs/uml/sensor.md) hazırladım.
+- [x] [Arduino rehberini](arduino/README.md) ve sensör UML açıklamasını güncelledim.
+- [x] Uygulamanın 24 ekranını açıklamalarıyla belgeledim ve sunumu hazırladım.
+- [x] README’ye kişisel yapay zekâ kullanım beyanımı ekledim.
+- [ ] Son sürümde değişen ekranları yenileyip teslim günü son commit’ten sonra `commit_gecmisi.pdf` dosyasını hazırlayacağım.
+- [ ] Sunumda gerçek ölçümle simülasyonu nasıl ayırdığımı ve USB bağlantısı kesildiğinde ekranda ne değiştiğini göstereceğim.
 
-## Mert Mustafa Arısoy: sensör, Arduino, simülasyon
+Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 25 cm ölçülmesini bekliyoruz. Sensörün yataktaki yeri kesinleşince mesafeleri o konumda yeniden denememiz gerekiyor.
 
-Dosya: `medisense/sensor.py`
+## Arda Tezcan
 
-- [x] Arduino yazılımı `arduino/medisense/medisense.ino` (D, H, A1/A0 protokolü)
-- [x] Devre şeması ve `arduino/README.md`
-- [x] Buzzer aktif tip olduğu için sabit akımla sürülüyor
-- [x] Tarayıcıdan seri bağlantı ve 201/A masa testi (yedek demo)
-- [ ] **Hata:** Hasta yataktan kalkınca buzzer ötmüyor. Kart `A1` ile doğrudan ötüyor, yani uygulama `A1` göndermiyor olabilir. Ekranda alarm çıkıyor mu, kırmızı LED yanıyor mu, kontrol edilecek.
-- [x] `SensorKaynagi` taban sınıfı ve `Olcum` veri sınıfı (madde 2)
-- [x] `ArduinoSensor`: pyserial ile `D,<cm>` ve `H` okur, 3 sn veri gelmezse BAĞLANTI YOK, USB çekilip takılınca yeniden bağlanır (madde 6)
-- [x] `ArduinoCikis`: `A1` / `A0` gönderir. Kart yeniden başlarsa açık alarmı tekrar gönderir. Kartla denendi.
-- [x] `SimuleSensor`: diğer 5 yatak için elle tetiklenen ölçüm (madde 8)
-- [x] Geçersiz okuma (`D,-1`, 2–400 cm dışı) `gecerli=False` olarak işaretleniyor. ARIZA kararını takip katmanı verir (madde 5).
-- [x] `tests/test_sensor.py` (27 test, kart gerekmez) ve kartla deneme betiği `arduino/sensor_dene.py`
-- [x] Sensörü uygulamaya bağlamak: `Kopru.arduino_bagla` / `arduino_kes` / `arduino_alarm` ve `arduino_olcum` sinyali. Qt penceresinde **Arduino bağla** artık çalışıyor. Testler `tests/test_kopru.py` içinde.
-- [x] Ekip uyarı kanalı: uyarı açılınca/kapanınca ntfy.sh üzerinden herkese iletiliyor (`medisense/ortak_kanal.py`, `tests/test_ortak_kanal.py`)
-- [ ] Hasta kalktı kararı şimdilik arayüzde (`usbSample`); `TakipYoneticisi`'ne taşınacak (Oğuz)
-- [ ] Eşik mesafesi, art arda ölçüm sayısı (N) ve ölçüm aralığı deneyle belirlensin (madde 4)
-- [ ] Kart takılı değilken üst çubukta "Simülasyon" yazsın
-- [ ] Ayarlar ekranı
-- [x] Kendi bölümünün UML'i: `docs/uml/sensor.md`
-- [ ] Sunum sorusu: "Gerçek sensörle simülasyonu nasıl ayırıyorsunuz, USB çekilince ekranda ne görünüyor?"
+### Kayıtlar, giriş ve teslim paketi
 
----
+- [x] [Hasta ve hemşire kayıtlarını](medisense/kayit.py) SQLite’a bağladım. Ekleme, düzenleme ve silme işlemleri uygulama kapandıktan sonra da korunuyor.
+- [x] Giriş ekranını ve kullanıcı rollerini ekledim. Hemşireleri ve müdahale süresi hedeflerini yönetici düzenleyebiliyor. Hedefler veritabanında saklanıyor.
+- [x] Açık uyarılar uygulama yeniden açıldığında geri geliyor. Müdahale edilene kadar hastayı silme, taburcu etme ve başka yatağa taşıma işlemleri engelleniyor.
+- [x] Müdahale sonucunu, yaralanma bilgisini, hekime bildirim durumunu ve notları kayda ekledim.
+- [x] [SQL belgesini](docs/SQL_belgesi.md), [örnek verileri](sql/ornek_veri.sql), [UML çizimini](docs/uml/kayit_ve_kopru.md) ve [kurulum rehberini](README.md) hazırladım.
+- [ ] Klasörleri ve [PLAN.md](PLAN.md) dosyasının 12. bölümündeki teslim listesini karşılaştıracağım. Eski deneme paketini teslim dosyasına eklemeyeceğim.
+- [ ] Sunumda bir hasta kaydını güncelleyip uygulamayı yeniden açarak değişikliğin korunduğunu göstereceğim.
 
-## Arda Tezcan: hasta ve hemşire kayıtları, veritabanı, giriş
+## Oğuz Kaan Kutal
 
-Dosyalar: `medisense/kayit.py`, `sql/sema.sql`
+### Yatak takibi ve müdahale
 
-- [x] `Hasta`, `Hemsire` sınıfları (madde 2)
-- [x] `Veritabani`: hasta ve hemşire için ekle / güncelle / sil / listele (yatak ve uyarı metotları da var, bkz. PLAN madde 9)
-- [x] SQLite şeması: `hemsire`, `hasta`, `yatak`, `uyari` (madde 9). Her bağlantıda `PRAGMA foreign_keys = ON`.
-- [x] `uyari` tablosuna müdahale sonucu sütunları: `sonuc`, `yaralanma`, `hekime_bildirildi`, `not_metni` (madde 4c)
-- [x] Uygulama yeniden açılınca açık uyarılar geri yüklensin: `bekleyen_uyarilar()` açılışta köprü üzerinden arayüze geliyor.
-- [x] Giriş: `giris_dogrula`, parola `hashlib.pbkdf2_hmac` + tuz ile saklansın. Yanlış girişte "Kullanıcı adı veya parola hatalı" (madde 10).
-- [x] Örnek kullanıcı ve parola README'de. Gerçek bilgi kullanılmasın.
-- [x] Hasta ve hemşire ekranlarındaki ekle / düzenle / sil gerçekten kaydetsin (`Kopru` üzerinden veritabanına yazılıyor)
-- [x] SQL belgesi: şema + örnek veri. `docs/SQL_belgesi.md`, şema `sql/sema.sql`, örnek veri `sql/ornek_veri.sql` (aynısı `seed.py` ile).
-- [ ] Depo düzeni: `.gitignore` hazır, `medisense/`, `sql/`, `tests/` açıldı. Klasör yapısının geri kalanı (madde 11) kaldı.
-- [ ] Son paket kontrolü (madde 12)
-- [x] Kendi bölümünün UML'i ve README'si (`docs/uml/kayit_ve_kopru.md`, `README.md`)
-- [ ] Sunum sorusu: "Bir hastayı güncelledikten sonra değişikliğin kalıcı olduğunu nasıl gösterirsin?" (yardımcı: `tests/test_kayit.py` içindeki `test_guncelleme_kalici`)
+- [x] [Uyari sınıfında](medisense/takip.py) müdahale süresini hesapladım. Hızlı, geç ve kritik ayrımı için [sınır değerlerini](tests/test_takip.py) test ettim.
+- [x] Yatak sınıfını ve durum testlerini `oguz/takip` dalında hazırladım.
+- [ ] Yatak sınıfını ve testlerini ana dala birleştireceğim.
+- [ ] Yataktan çıkış kararını arayüzdeki `usbSample` işlevinden Python’daki `TakipYoneticisi` sınıfına taşıyacağım. Sensör arızasıyla bağlantı kesintisini ayrı göstereceğim.
+- [ ] Aynı yatakta ikinci bir uyarı açılmadığını ve alarmın müdahaleye kadar sürdüğünü Python testleriyle doğrulayacağım.
+- [ ] Müdahale sonucunu `Uyari` sınıfına bağlayacağım. Canlı takip, genel bakış, yataklar ve geçmiş ekranlarındaki bilgileri Python kayıtlarıyla karşılaştıracağım.
+- [ ] Takip bölümünün UML çizimini ve README açıklamasını hazırlayacağım. Değişen ekranları Mert’e bildireceğim.
+- [ ] Sunumda hastanın geri dönmesiyle hemşirenin müdahalesi arasındaki farkı ve sayacın ne zaman durduğunu anlatacağım.
 
----
+## Arayüzde çalışan özellikler
 
-## Oğuz Kaan Kutal: yatak, uyarı, müdahale süresi ve sonucu
+- [x] Aynı anda birkaç uyarı açıldığında en eskisi üstte görünüyor.
+- [x] Kritik süre aşılınca ekibe bir kez yardım çağrısı gidiyor.
+- [x] **Müdahale edildi** düğmesine basınca sayaç duruyor. **Ne oldu?** formunu doldurmak süreyi uzatmıyor. **Diğer** seçilirse not yazmak gerekiyor.
 
-Dosyalar: `medisense/takip.py`, `tests/test_takip.py`
+## Son prova ve teslim
 
-- [ ] `Yatak`, `Uyari`, `TakipYoneticisi` sınıfları (madde 2)
-- [ ] Alarm durum makinesi: İZLENİYOR → ALARM (kilitli) → müdahale, ayrıca ARIZA ve BAĞLANTI YOK (madde 4)
-- [ ] Açık uyarı varken aynı yatak için ikinci kayıt açılmasın
-- [ ] `Uyari.sure_sn()` ve `degerlendirme(hizli_sn, kritik_sn)`: hızlı / geç / kritik (madde 4b)
-- [ ] `Uyari.sonuc_kaydet(...)`: neden (`Enum`), düşmede yaralanma ve hekime bildirim, not. Süre müdahale anında kaydedilir, form süreyi etkilemez (madde 4c).
-- [ ] Aynı anda birden fazla alarm, en eski üstte (madde 7)
-- [ ] Birim testleri: 15 / 16 / 45 / 46 sn sınırları, kilitli alarm, tek olay tek kayıt
-- [ ] Canlı takip, genel bakış, yatak ve geçmiş ekranları Python'dan gelen veriyi göstersin
-- [ ] Ekran görüntüleri
-- [ ] Kendi bölümünün UML'i ve README'si
-- [ ] Sunum sorusu: "Hasta geri döndüğünde alarm neden açık kalıyor, müdahale süresi nasıl takip ediliyor?"
-
----
-
-## Takvim
-
-| Gün | İş |
+| Gün | Birlikte kontrol edeceğimiz işler |
 |---|---|
-| 16–17 Aralık | Herkes kendi sınıflarını yazar. 17 akşamı simüle sensörle uçtan uca deneme. |
-| 18 Aralık | Windows'ta arayüz + veritabanı + Arduino birlikte denenir. Başka bilgisayarda kurulum bir kez denenir. |
-| 19 Aralık | Bağlantı kesilmesi, tekrar eden uyarı, yanlış giriş, CRUD, yeniden açma testleri. Sunum provası. |
-| 20 Aralık | Son deneme, yapay zekâ beyanı, katkı kanıtı, teslim. |
+| 18 Aralık | Başka bir Windows bilgisayarda kurulum yapıp Arduino, arayüz ve veritabanını birlikte deneyelim. |
+| 19 Aralık | İki bilgisayarla uyarı açıp kapatalım. Yanlış giriş, bağlantı kesintisi, tekrar eden uyarı ve yeniden açılış senaryolarını deneyip sunum provası yapalım. |
+| Teslimden önce | Son sürümü çalıştıralım. Yapay zekâ kullanım beyanını gözden geçirip son commit’ten sonra katkı kanıtlarını alalım ve teslim paketini kontrol edelim. |

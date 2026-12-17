@@ -22,11 +22,12 @@ from dataclasses import asdict
 
 from PySide6.QtCore import QObject, Signal, Slot
 
-from medisense.kayit import Hasta, Hemsire
+from medisense.modeller import ROLLER, Hasta, Hemsire
 from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
 GIRIS_GEREKLI = "Bu işlem için önce giriş yapın."
+YONETICI_GEREKLI = "Bu işlem için yönetici yetkisi gerekir."
 ARDUINO_BULUNAMADI = "Arduino bulunamadı. USB kablosunu kontrol edin."
 ARDUINO_ACILAMADI = "Port açılamadı. Seri monitörü kapatıp tekrar deneyin."
 ARDUINO_BAGLI_DEGIL = "Arduino bağlı değil."
@@ -92,6 +93,13 @@ class Kopru(QObject):
     def _giris_yapildi_mi(self):
         return self.aktif_hemsire is not None
 
+    def _yonetici_mi(self):
+        return self.aktif_hemsire is not None and self.aktif_hemsire.yonetici_mi()
+
+    def _esikler(self):
+        hizli, kritik = self.db.esikleri_getir()
+        return {"hizli_sn": hizli, "kritik_sn": kritik}
+
     # ------------------------------------------------------------------
     # Açılış
     # ------------------------------------------------------------------
@@ -105,6 +113,7 @@ class Kopru(QObject):
             "yataklar": self._satirlar(self.db.yataklari_listele()),
             "bekleyen_uyarilar": self._satirlar(self.db.bekleyen_uyarilar()),
             "aktif_hemsire": asdict(self.aktif_hemsire) if self.aktif_hemsire else None,
+            "esikler": self._esikler(),
         })
 
     # ------------------------------------------------------------------
@@ -196,23 +205,41 @@ class Kopru(QObject):
     def hemsire_kaydet(self, bilgi_json):
         """Hemşireyi ekler (id yoksa) ya da günceller (id varsa).
 
-        Beklenen alanlar: id, ad_soyad, kullanici_adi, dahili, vardiya, sifre.
+        Beklenen alanlar: id, ad_soyad, kullanici_adi, dahili, vardiya, rol, sifre.
         Yeni hemşirede parola zorunludur. Düzenlemede parola boş bırakılırsa değişmez.
+
+        Yetki (PLAN.md 10): yönetici herkesi ekler, düzenler ve rol verir. Hemşire yalnızca
+        kendi bilgilerini (ad, kullanıcı adı, dahili, vardiya, parola) değiştirebilir;
+        kendi rolünü değiştiremez.
         """
         if not self._giris_yapildi_mi():
             return self._hatali(GIRIS_GEREKLI)
         try:
             bilgi = json.loads(bilgi_json)
+            yeni = _bos_mu(bilgi.get("id"))
+            kendisi = not yeni and int(bilgi["id"]) == self.aktif_hemsire.id
+            if not self._yonetici_mi() and not kendisi:
+                return self._hatali(YONETICI_GEREKLI)
             if _bos_mu(bilgi.get("ad_soyad")) or _bos_mu(bilgi.get("kullanici_adi")):
                 return self._hatali("Ad soyad ve kullanıcı adı boş olamaz.")
+            if self._yonetici_mi():
+                rol = bilgi.get("rol") or ("hemsire" if yeni else None)
+                if rol is None:  # rol gönderilmediyse mevcut rol korunur
+                    mevcut = self.db.hemsire_getir(int(bilgi["id"]))
+                    rol = mevcut.rol if mevcut else "hemsire"
+                if rol not in ROLLER:
+                    return self._hatali("Rol hemsire ya da yonetici olmalı.")
+            else:
+                rol = self.aktif_hemsire.rol  # hemşire kendi rolünü değiştiremez
             sifre = bilgi.get("sifre") or ""
             hemsire = Hemsire(
                 ad_soyad=bilgi["ad_soyad"].strip(),
                 kullanici_adi=bilgi["kullanici_adi"].strip(),
                 dahili=None if _bos_mu(bilgi.get("dahili")) else str(bilgi["dahili"]).strip(),
                 vardiya=None if _bos_mu(bilgi.get("vardiya")) else str(bilgi["vardiya"]).strip(),
+                rol=rol,
             )
-            if _bos_mu(bilgi.get("id")):
+            if yeni:
                 if sifre == "":
                     return self._hatali("Yeni hemşire için parola girilmeli.")
                 self.db.hemsire_ekle(hemsire, sifre)
@@ -231,8 +258,11 @@ class Kopru(QObject):
 
     @Slot(int, result=str)
     def hemsire_sil(self, hemsire_id):
+        """Hemşireyi siler. Yalnızca yönetici yapabilir."""
         if not self._giris_yapildi_mi():
             return self._hatali(GIRIS_GEREKLI)
+        if not self._yonetici_mi():
+            return self._hatali(YONETICI_GEREKLI)
         if self.aktif_hemsire.id == hemsire_id:
             return self._hatali("Oturumu açık olan hemşire kendini silemez.")
         try:
@@ -284,6 +314,28 @@ class Kopru(QObject):
             return self._hatali("Uyarı bulunamadı ya da henüz müdahale edilmemiş.")
         return self._basarili()
 
+    # ------------------------------------------------------------------
+    # Müdahale süresi eşikleri (PLAN.md 4b)
+    # Veritabanındaki ayar tablosunda kalıcıdır; her bilgisayar kendi değerini tutar.
+    # ------------------------------------------------------------------
+
+    @Slot(result=str)
+    def esikler(self):
+        return self._basarili(self._esikler())
+
+    @Slot(int, int, result=str)
+    def esikleri_kaydet(self, hizli_sn, kritik_sn):
+        """Eşikleri kaydeder. Yalnızca yönetici değiştirebilir."""
+        if not self._giris_yapildi_mi():
+            return self._hatali(GIRIS_GEREKLI)
+        if not self._yonetici_mi():
+            return self._hatali(YONETICI_GEREKLI)
+        try:
+            self.db.esikleri_kaydet(hizli_sn, kritik_sn)
+        except ValueError as hata:
+            return self._hatali(str(hata))
+        return self._basarili(self._esikler())
+
     @Slot(result=str)
     def aktif_hemsire_id(self):
         return self._basarili(self.aktif_hemsire.id if self.aktif_hemsire else None)
@@ -299,6 +351,21 @@ class Kopru(QObject):
         if not self._giris_yapildi_mi():
             return self._hatali(GIRIS_GEREKLI)
         if not self.db.mudahale_edildi(uyari_id, self.aktif_hemsire.id):
+            return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
+        return self._basarili()
+
+    @Slot(int, str, result=str)
+    def uzak_mudahale_edildi(self, uyari_id, kim):
+        """Uyarıyı, başka bir bilgisayarda müdahale eden hemşire adına kapatır.
+
+        kim ortak kanaldan gelen ad soyaddır. Bu adla tek bir hemşire kayıtlıysa o yazılır;
+        kayıtlı değilse ya da aynı adla birden fazla hemşire varsa hemşire boş bırakılır.
+        Bu bilgisayarda oturumu açık olan hemşire yazılmaz, çünkü müdahaleyi o yapmadı.
+        Bu yüzden giriş de gerekmez.
+        """
+        eslesen = [h.id for h in self.db.hemsireleri_listele() if h.ad_soyad == kim]
+        hemsire_id = eslesen[0] if len(eslesen) == 1 else None
+        if not self.db.mudahale_edildi(uyari_id, hemsire_id):
             return self._hatali("Uyarı bulunamadı ya da zaten kapatılmış.")
         return self._basarili()
 
@@ -373,7 +440,8 @@ class Kopru(QObject):
 
     @Slot(str, str, result=str)
     def uyari_paylas(self, tur, yatak):
-        """Uyarının açıldığını ("ac") ya da kapandığını ("kapat") diğer bilgisayarlara bildirir.
+        """Uyarının açıldığını ("ac"), kapandığını ("kapat") ya da kritik süreyi aştığını
+        ("kritik") diğer bilgisayarlara bildirir.
 
         Giriş gerekmez (sensör alarmı oturum kapalıyken de açılabilir). Kanal kapalıysa
         veri False olur ve hiçbir şey gönderilmez. Gönderim arka planda yapılır.

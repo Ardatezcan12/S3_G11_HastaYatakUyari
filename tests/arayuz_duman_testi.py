@@ -480,11 +480,134 @@ def uyari_zinciri_kontrolleri(d, db, pencere):
         assert (son["durum"], son["sonuc"]) == ("mudahale_edildi", "su"), dict(son)
         assert db.bekleyen_uyarilar() == []
 
+    def uzak_mudahale_dogru_hemsireye_yaziliyor():
+        # Oturumda Selin var, uyarıyı başka bilgisayardan Emre kapatıyor
+        d.js("raise('201B'); true")
+        uyari_id = d.bekle("S.alarms['201B'] && S.alarms['201B'].uyariId")
+        d.js("uzakUyari(JSON.stringify({tur: 'kapat', yatak: '201B', kim: 'Emre D.'})); true")
+        for _ in range(50):
+            uyari = db.uyari_getir(uyari_id)
+            if uyari["durum"] == "mudahale_edildi":
+                break
+            d.js("true")
+        assert uyari["durum"] == "mudahale_edildi", dict(uyari)
+        assert uyari["hemsire_ad"] == "Emre D.", dict(uyari)
+
     d.kontrol("Sensör alarmı (raise) veritabanında uyarı açıyor", sensor_alarmi_kayit_aciyor)
     d.kontrol("Müdahale edildi (resolve) veritabanına yazılıyor, hemşire Selin", mudahale_veritabanina_yaziliyor)
     d.kontrol("Ne oldu? formu (saveOutcome) veritabanına yazılıyor", sonuc_veritabanina_yaziliyor)
     d.kontrol("Müdahale edilen uyarı yeniden açılışta gelmiyor (bildirilen hata)", mudahale_edilen_yeniden_acilista_gelmiyor)
     d.kontrol("Hızlı müdahalede (id gelmeden) kayıt ve sonuç kaybolmuyor", hizli_mudahalede_kayit_kaybolmuyor)
+    d.kontrol("Başka bilgisayardan yapılan müdahale o hemşire adına yazılıyor", uzak_mudahale_dogru_hemsireye_yaziliyor)
+
+
+class KayitciKanal:
+    """Ortak kanal yerine geçer: gönderilenleri saklar, internete çıkmaz."""
+
+    def __init__(self):
+        self.gonderilenler = []
+
+    def gonder(self, tur, yatak, kim=""):
+        self.gonderilenler.append((tur, yatak, kim))
+
+
+def acik_karar_kontrolleri(d, db, pencere):
+    """PLAN.md'deki açık kararlar: Diğer notu (4c), kalıcı eşikler ve kritik çağrı (4b), roller (10)."""
+
+    def oturum_ac(kullanici):
+        pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, kullanici, "demo1234")
+        assert d.bekle("!dlg.open")
+        d.bekle("kayit.yataklar.length > 0")
+
+    def bekle_db(kosul):
+        for _ in range(50):
+            deger = kosul()
+            if deger:
+                return deger
+            d.js("true")
+        return kosul()
+
+    def diger_secilince_not_zorunlu():
+        oturum_ac("selin")
+        d.js("raise('201B', true); resolve('201B'); true")
+        assert d.bekle("dlg.open && !!document.getElementById('whyForm')")
+        d.js("document.querySelector('#whyForm input[name=why][value=diger]').checked = true; whyChanged(); true")
+        assert d.js("$('#whySave').disabled") is True, "not yokken kaydedilebiliyor"
+        assert "zorunlu" in d.js("$('#notZorunlu').textContent")
+        d.js("$('#whyForm').note.value = 'Pencereyi açmak istedi'; whyChanged(); true")
+        assert d.js("$('#whySave').disabled") is False
+        d.js("$('#whySave').click(); true")
+        uyari = bekle_db(lambda: next((u for u in db.uyari_gecmisi(limit=1) if u["sonuc"] == "diger"), None))
+        assert uyari and uyari["not_metni"] == "Pencereyi açmak istedi", uyari and dict(uyari)
+
+    def esikler_kalici():
+        d.js("go(6); setGoal('fast', 20); true")
+        assert bekle_db(lambda: db.esikleri_getir() == (20, 45))
+        oturum_ac("selin")
+        assert d.bekle("S.fast === 20 && S.crit === 45")
+        d.js("setGoal('fast', 15); true")
+        assert bekle_db(lambda: db.esikleri_getir() == (15, 45))
+
+    def kritik_esikte_ekibe_cagri():
+        kanal = KayitciKanal()
+        pencere.kopru.kanal = kanal
+        try:
+            d.js("raise('201B', true); S.alarms['201B'].start -= 50000; true")
+            assert d.bekle("S.alarms['201B'].kritikPaylasildi"), "kritik paylaşılmadı"
+            d._dongu_bekle(lambda bitir: QTimer.singleShot(300, lambda: bitir(None)), 1)  # birkaç tick daha
+            assert ("kritik", "201B", "Selin Y.") in kanal.gonderilenler, kanal.gonderilenler
+            assert kanal.gonderilenler.count(("kritik", "201B", "Selin Y.")) == 1, "birden fazla gönderildi"
+            d.js("resolve('201B'); true")
+            assert d.bekle("dlg.open && !!document.getElementById('whyForm')")
+            d.js("document.querySelector('#whyForm input[name=why][value=su]').checked = true;"
+                 " whyChanged(); $('#whySave').click(); true")
+            assert bekle_db(lambda: db.bekleyen_uyarilar() == [])
+        finally:
+            pencere.kopru.kanal = None
+
+    def gelen_kritik_cagri_gosteriliyor():
+        onceki = len(db.uyari_gecmisi(limit=1000))
+        d.js("uzakUyari(JSON.stringify({tur: 'kritik', yatak: '203A', kim: 'Emre D.'})); true")
+        assert d.bekle("S.alarms['203A'] && S.alarms['203A'].kritik"), "alarm açılmadı"
+        seviye = d.js("level(elapsed('203A'))")
+        assert seviye == "crit", seviye
+        bildirim = d.js("$('#toast').textContent")
+        assert "kritik" in bildirim, bildirim
+        d.js("uzakUyari(JSON.stringify({tur: 'kapat', yatak: '203A', kim: 'Emre D.'})); true")
+        assert d.bekle("!S.alarms['203A']"), "alarm kapanmadı"
+        assert db.bekleyen_uyarilar() == [], [dict(u) for u in db.bekleyen_uyarilar()]
+        assert len(db.uyari_gecmisi(limit=1000)) == onceki, "uzak uyarı kayıt açtı"
+
+    def yonetici_profili():
+        assert d.js("$('.profile .identity').textContent") == "Selin Y.Yönetici · Gündüz"
+        d.js("go(3); true")
+        assert d.js("!!document.querySelector('#view .card-head .btn-main')"), "Yeni kayıt yok"
+        assert d.js("!!document.getElementById('esikNot')") is False
+
+    def hemsire_yetkisi_sinirli():
+        oturum_ac("emre")
+        assert d.js("$('.profile .identity').textContent") == "Emre D.Hemşire · Gündüz"
+        d.js("go(3); true")
+        assert d.js("!!document.querySelector('#view .card-head .btn-main')") is False, "Yeni kayıt görünüyor"
+        assert d.js("document.querySelectorAll('#view .btn-danger').length") == 0, "Sil görünüyor"
+        duzenle = json.loads(d.js("JSON.stringify([...document.querySelectorAll('#view tr[data-id]')]"
+                                  ".filter(r => r.querySelector('button')).map(r => +r.dataset.id))"))
+        emre = next(h for h in db.hemsireleri_listele() if h.kullanici_adi == "emre")
+        assert duzenle == [emre.id], duzenle
+        d.js("go(6); true")
+        assert d.js("document.querySelector('input[aria-label^=\\'Kritik eşik\\']').disabled") is True
+        assert d.js("!!document.getElementById('esikNot')")
+        oturum_ac("selin")  # sonraki adımlar için
+
+    d.kontrol("Diğer seçilince not yazılmadan kaydedilemiyor", diger_secilince_not_zorunlu)
+    d.kontrol("Eşikler veritabanında kalıcı (yeniden açılınca duruyor)", esikler_kalici)
+    d.kontrol("Kritik eşik aşılınca ekibe bir kez kritik çağrısı gidiyor", kritik_esikte_ekibe_cagri)
+    d.kontrol("Başka bilgisayardan gelen kritik çağrı kritik olarak gösteriliyor", gelen_kritik_cagri_gosteriliyor)
+    d.kontrol("Yönetici: profilde Yönetici, hemşire ekleyebiliyor", yonetici_profili)
+    d.kontrol("Hemşire: ekleyemiyor, silemiyor, yalnızca kendini düzenliyor, eşik kilitli", hemsire_yetkisi_sinirli)
 
 
 def main():
@@ -507,6 +630,8 @@ def main():
         adim4_kontrolleri(d, db, pencere)
         print("Uyarı zinciri: sensör alarmı -> müdahale -> sonuç -> yeniden açılış")
         uyari_zinciri_kontrolleri(d, db, pencere)
+        print("Açık kararlar: Diğer notu, kalıcı eşikler, kritik çağrı, roller")
+        acik_karar_kontrolleri(d, db, pencere)
 
         print(f"\nSonuç: {d.gecen} geçti, {d.kalan} kaldı")
         pencere.close()

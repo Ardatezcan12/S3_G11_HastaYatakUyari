@@ -2,7 +2,7 @@
 
 Kod: `medisense/sensor.py`. Testler: `tests/test_sensor.py`. Kartla deneme: `arduino/sensor_dene.py`.
 
-Bu katman yalnızca ölçüm toplar ve donanıma komut iletir. "Hasta yataktan kalktı mı?" kararını takip katmanı (`TakipYoneticisi`) verir.
+Sensör katmanı ölçüm toplar ve karta komut iletir. Qt uygulamasında [Python köprüsü](../../medisense/kopru.py) ölçümü arayüze aktarır. Bu sürümde 201/A masa deneyinin eşiklerini [MediSense.html](../../MediSense.html) içindeki `usbSample` değerlendirir. Kararın `TakipYoneticisi` sınıfına taşınması planlanıyor.
 
 ## 1. Sınıf diyagramı
 
@@ -67,7 +67,7 @@ classDiagram
     ArduinoCikis --> SeriBaglanti : yazar
 ```
 
-- **Kalıtım ve soyutlama:** Takip katmanı yalnızca `SensorKaynagi`'yı bilir. Gerçek kart ile simülasyon aynı arayüzü verir, bu yüzden takip kodu ikisini ayırt etmeden kullanır.
+- **Kalıtım ve soyutlama:** `ArduinoSensor` ve `SimuleSensor`, `SensorKaynagi` sınıfından türetilir. İkisi de ölçümü `Olcum` nesnesiyle aktarır.
 - **Paylaşılan port:** `ArduinoSensor` ve `ArduinoCikis` aynı `SeriBaglanti` nesnesini kullanır. Bir seri port aynı anda tek kez açılabilir. Yazma bir kilitle korunur, çünkü okuma ayrı bir thread'de çalışır.
 
 ## 2. Durumlar
@@ -75,7 +75,7 @@ classDiagram
 | Sensörün söylediği | Nasıl anlaşılır |
 |---|---|
 | Geçerli ölçüm | `D,<cm>`, 2–400 cm arası → `Olcum.gecerli = True` |
-| Geçersiz ölçüm | `D,-1` ya da aralık dışı → `Olcum.gecerli = False`. Art arda gelirse takip katmanı ARIZA der. Hasta yok sayılmaz. |
+| Geçersiz ölçüm | `D,-1` ya da aralık dışı → `Olcum.gecerli = False`. Yankı alınmazsa masa deneyindeki bekleme süresi sıfırlanır. Bu değer tek başına yatak çıkışı sayılmaz. |
 | Bağlantı yok | 3 sn boyunca karttan hiç satır gelmedi → `baglanti_var_mi() = False` |
 
 ## 3. Sıra diyagramı: USB çekilip tekrar takılınca
