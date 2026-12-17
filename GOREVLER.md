@@ -32,7 +32,7 @@ Oğuz takip katmanını köprüye bağladı: hastanın yataktan kalktığına ar
 - [x] Takip katmanı bağlandıktan sonra 201/A’yı gerçek kartla yeniden denedim.
 - [x] [Arduino rehberini](arduino/README.md) ve [sensör UML’ini](docs/uml/sensor.md) yeni akışa göre güncelledim: ölçüm köprüden `TakipYoneticisi`’ne gidiyor, alarm `sensor_alarmi` sinyaliyle arayüze geliyor.
 - [x] Değişen ekranları yeniden alıp `ekran_goruntuleri.pdf` (28 sayfa) ve `sunum.pdf` (10 slayt) dosyalarını güncelledim. Arduino bağlıyken, sensör uyarısı, **Bağlantı yok** ve **Sensör arızası** ekranlarını ekledim.
-- [ ] Oğuz’un değişikliğinden sonra veritabanından gelen **Genel bakış** ve **Uyarı geçmişi** ekranlarını yeniden alacağım.
+- [x] Oğuz’un değişikliğinden sonra veritabanından gelen **Genel bakış** ve **Uyarı geçmişi** ekranlarını yeniden aldım. İki PDF de son sürüme göre güncel.
 - [ ] Teslim günü son commit’ten sonra commit sayfalarını ve Contributors grafiğini `commit_gecmisi.pdf` dosyasında birleştireceğim. Üç teslim belgemi Arda’ya ileteceğim.
 - [ ] Sunumda `SensorKaynagi` kalıtımını, gerçek ölçümle simülasyonun nasıl ayrıldığını, okuma thread’ini, ortak uyarı kanalını ve USB kesilince ekranda ne değiştiğini göstereceğim.
 
