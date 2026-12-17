@@ -727,16 +727,19 @@ function live(){
       +'<div class="meta"><span>'+(b.nurse||'Hemşire yok')+'</span><span>'+b.sensor+'</span></div></button>'}).join('')+'</div>'
 }
 
+// Veritabanından gelen kayıtta seviyeyi Python'daki Uyari sınıfı verir; yeni kayıtta ekranda hesaplanır.
+const hLevel=h=>h.seviye||level(h.sec)
 function stats(){
-  const c={fast:0,late:0,crit:0};history.forEach(h=>c[level(h.sec)]++)
-  const avg=Math.round(history.reduce((a,h)=>a+h.sec,0)/history.length)
-  const pct=Math.round(c.fast/history.length*100)
+  const c={fast:0,late:0,crit:0};history.forEach(h=>c[hLevel(h)]++)
+  const toplam=Math.max(1,history.length)  // kayıt yokken 0'a bölünmesin
+  const avg=Math.round(history.reduce((a,h)=>a+h.sec,0)/toplam)
+  const pct=Math.round(c.fast/toplam*100)
   return {c,avg,pct}
 }
 
 function overview(){
   const {c,avg,pct}=stats(),open=Object.keys(S.alarms).length
-  return '<h1>Genel bakış</h1><p class="lede">Bugünkü vardiyada '+history.length+' yatak çıkışına müdahale edildi.</p>'
+  return '<h1>Genel bakış</h1><p class="lede">'+(kopru?'Son kayıtlarda ':'Bugünkü vardiyada ')+history.length+' yatak çıkışına müdahale edildi.</p>'
     +'<div class="stats"><div class="stat"><div class="label">Hedef sürede müdahale</div><div class="num">%'+pct+'</div><div class="note">'+S.fast+' sn ve altında yapılan müdahalelerin oranı</div>'
     +'<div class="dist" aria-hidden="true">'+['fast','late','crit'].map(l=>c[l]?'<span data-lv="'+l+'" style="flex:'+c[l]+'"></span>':'').join('')+'</div>'
     +'<div class="legend">'+['fast','late','crit'].map(l=>'<span>'+badge(l)+' <b>'+c[l]+'</b></span>').join('')+'</div></div>'
@@ -757,10 +760,10 @@ function reasonsCard(){
 function historyTable(limit){
   const entries=limit?history.slice(0,limit):history
   const rows=entries.map(h=>{
-    const b=byKey(h.key),lv=level(h.sec),d=h.sec-S.fast
+    const b=byKey(h.key),lv=hLevel(h),d=h.sec-S.fast
     const note=d===0?'Tam hedefte':Math.abs(d)+' sn '+(d>0?'geç':'erken')
-    return '<tr class="'+(h===S.fresh?'new':'')+'"><td>'+label(b)+'</td><td>'+b.patient+'</td><td>'+h.start+'</td><td>'+h.end+'</td>'+
-      '<td><div class="duration"><b>'+h.sec+' sn</b><small>'+note+'</small></div></td><td>'+badge(lv)+'</td><td>'+h.nurse+'</td><td>'+outcomeCell(h)+'</td></tr>'
+    return '<tr class="'+(h===S.fresh?'new':'')+'"><td>'+label(b)+'</td><td>'+esc(h.hasta||b.patient||'—')+'</td><td>'+h.start+(h.gun?'<br><small>'+h.gun+'</small>':'')+'</td><td>'+h.end+'</td>'+
+      '<td><div class="duration"><b>'+h.sec+' sn</b><small>'+note+'</small></div></td><td>'+badge(lv)+'</td><td>'+esc(h.nurse||'—')+'</td><td>'+outcomeCell(h)+'</td></tr>'
   })
   if(!limit)for(const k in S.alarms){
     const b=byKey(k)
@@ -796,7 +799,7 @@ function setGoal(k,v){
   // Qt penceresinde eşikler kalıcıdır: önce veritabanına yazılır, sonra ekrana uygulanır.
   kopru.esikleri_kaydet(fast,crit,metin=>{
     const c=JSON.parse(metin)
-    if(c.ok){S.fast=c.veri.hizli_sn;S.crit=c.veri.kritik_sn;bildir('Eşikler kaydedildi: '+S.fast+' / '+S.crit+' sn')}
+    if(c.ok){S.fast=c.veri.hizli_sn;S.crit=c.veri.kritik_sn;verileriYukle();bildir('Eşikler kaydedildi: '+S.fast+' / '+S.crit+' sn')}
     else bildir(c.mesaj)
     render()
   })
@@ -1042,7 +1045,7 @@ function resolve(k,uzak=null){
     toast(label(b)+' · '+(uzak?(uzak.kim||'Ekipten biri')+' müdahale etti':'müdahale ekibe bildirildi')+', '+s+' sn',lv)
     render();return
   }
-  const h={key:k,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,uzakKim:uzak?(uzak.kim||''):null,outcome:null}
+  const h={key:k,hasta:b.patient,start:a.at,end:clock(new Date()),sec:s,nurse:uzak?.kim||ME,uzakKim:uzak?(uzak.kim||''):null,outcome:null}
   if(kopru)mudahaleyiKaydet(a,h)  // müdahale veritabanına yazılır (köprü)
   history.unshift(h);S.fresh=h
   if(a.sensor){restartTest();alarmCommand(false)}
@@ -1086,7 +1089,7 @@ function outcomeCell(h){
 }
 function askOutcome(h){
   const b=byKey(h.key),o=h.outcome||{}
-  dlg.innerHTML='<h2>'+label(b)+' · Ne oldu?</h2><p class="note" style="margin:4px 0 0">'+b.patient+' · uyarı '+h.start+' · müdahale '+h.sec+' sn</p>'
+  dlg.innerHTML='<h2>'+label(b)+' · Ne oldu?</h2><p class="note" style="margin:4px 0 0">'+esc(h.hasta||b.patient||'—')+' · uyarı '+h.start+' · müdahale '+h.sec+' sn</p>'
     +'<form id="whyForm" onchange="whyChanged()" oninput="whyChanged()" onsubmit="event.preventDefault();saveOutcome('+history.indexOf(h)+')">'
     +'<div class="why" role="radiogroup" aria-label="Yataktan kalkma nedeni">'+Object.entries(outcomes).map(([v,t])=>
       '<label class="'+(t.risk?'risk':'')+'"><input type="radio" name="why" value="'+v+'" '+(o.type===v?'checked':'')+'><span>'+t.name+(t.hint?'<small>'+t.hint+'</small>':'')+'</span></label>').join('')+'</div>'
@@ -1158,10 +1161,24 @@ function verileriYukle(sonra){
     // Müdahale süresi eşikleri veritabanındaki ayar tablosundan gelir (kalıcı)
     if(c.veri.esikler){S.fast=c.veri.esikler.hizli_sn;S.crit=c.veri.esikler.kritik_sn}
     yataklariGuncelle()
+    gecmisiYukle(c.veri.gecmis)
     if(sonra)sonra(c.veri)
     render()
   })
 }
+// Geçmiş ve Genel bakış ekranlarının kayıtları. Örnek kayıtların yerine veritabanındakiler gelir.
+const seviyeKodu={hizli:'fast',gec:'late',kritik:'crit'}
+function gecmisiYukle(kayitlar){
+  const bugun=gunAy(yerelGun(new Date()))
+  const yeni=kayitlar.filter(u=>byKey(u.oda_no+u.yatak_no)).map(u=>({
+    key:u.oda_no+u.yatak_no,hasta:u.hasta_ad,nurse:u.hemsire_ad,uyariId:u.id,uzakKim:null,
+    start:u.olusma_zamani.slice(11,19),end:u.mudahale_zamani.slice(11,19),sec:u.sure_sn,seviye:seviyeKodu[u.seviye],
+    gun:gunAy(u.olusma_zamani)===bugun?'':gunAy(u.olusma_zamani),
+    outcome:u.sonuc?{type:u.sonuc,injury:u.yaralanma||'yok',doctor:!!u.hekime_bildirildi,note:u.not_metni||''}:null
+  }))
+  history.splice(0,history.length,...yeni)
+}
+const yerelGun=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
 // Uygulama açılırken veritabanındaki bekleyen (müdahale edilmemiş) uyarıları ekrana getirir.
 // Uyarı, arayüzün kendi raise() fonksiyonuyla açılır (ses, kırmızı zemin, sayaç);
 // sayaç uyarının veritabanındaki oluşma zamanından başlar. uyariId, müdahale kaydı için tutulur.

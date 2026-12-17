@@ -26,7 +26,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 from medisense.modeller import ROLLER, Hasta, Hemsire
 from medisense.sensor import ArduinoCikis, ArduinoSensor, SeriBaglanti, arduino_portu_bul
-from medisense.takip import TakipYoneticisi, Yatak
+from medisense.takip import TakipYoneticisi, Uyari, Yatak
 
 HATALI_GIRIS = "Kullanıcı adı veya parola hatalı."
 GIRIS_GEREKLI = "Bu işlem için önce giriş yapın."
@@ -107,6 +107,27 @@ class Kopru(QObject):
     def _yonetici_mi(self):
         return self.aktif_hemsire is not None and self.aktif_hemsire.yonetici_mi()
 
+    @staticmethod
+    def _uyari_nesnesi(kayit):
+        """Müdahale edilmiş uyarının veritabanı satırını Uyari nesnesine çevirir."""
+        return Uyari(
+            yatak_id=kayit["yatak_id"],
+            baslangic=datetime.fromisoformat(kayit["olusma_zamani"]),
+            mudahale=datetime.fromisoformat(kayit["mudahale_zamani"]),
+            hemsire_id=kayit["hemsire_id"],
+            uyari_id=kayit["id"],
+        )
+
+    def _gecmis(self):
+        """Müdahale edilmiş son uyarılar. Süre ve seviyeyi Uyari sınıfı hesaplar."""
+        hizli, kritik = self.db.esikleri_getir()
+        kayitlar = self._satirlar(self.db.uyari_gecmisi())
+        for kayit in kayitlar:
+            uyari = self._uyari_nesnesi(kayit)
+            kayit["sure_sn"] = uyari.sure_sn()
+            kayit["seviye"] = uyari.degerlendirme(hizli, kritik)
+        return kayitlar
+
     def _esikler(self):
         hizli, kritik = self.db.esikleri_getir()
         return {"hizli_sn": hizli, "kritik_sn": kritik}
@@ -128,6 +149,7 @@ class Kopru(QObject):
             "hemsireler": [asdict(h) for h in self.db.hemsireleri_listele()],
             "yataklar": self._satirlar(self.db.yataklari_listele()),
             "bekleyen_uyarilar": self._satirlar(self.db.bekleyen_uyarilar()),
+            "gecmis": self._gecmis(),
             "aktif_hemsire": asdict(self.aktif_hemsire) if self.aktif_hemsire else None,
             "esikler": self._esikler(),
         })
@@ -312,18 +334,23 @@ class Kopru(QObject):
         """Müdahale sonrası "Ne oldu?" formunu kaydeder.
 
         Beklenen alanlar: sonuc, yaralanma, hekime_bildirildi, not_metni.
+        Kuralları Uyari.sonuc_kaydet denetler, kaydı Veritabani yazar.
         """
         if not self._giris_yapildi_mi():
             return self._hatali(GIRIS_GEREKLI)
         try:
             bilgi = json.loads(bilgi_json)
-            kaydedildi = self.db.sonuc_kaydet(
-                uyari_id,
-                bilgi.get("sonuc"),
-                yaralanma=bilgi.get("yaralanma") or None,
-                hekime_bildirildi=bool(bilgi.get("hekime_bildirildi")),
-                not_metni=bilgi.get("not_metni") or None,
-            )
+            form = {
+                "sonuc": bilgi.get("sonuc"),
+                "yaralanma": bilgi.get("yaralanma") or None,
+                "hekime_bildirildi": bool(bilgi.get("hekime_bildirildi")),
+                "not_metni": bilgi.get("not_metni") or None,
+            }
+            kayit = self.db.uyari_getir(uyari_id)
+            kaydedildi = False
+            if kayit is not None and kayit["mudahale_zamani"] is not None:
+                self._uyari_nesnesi(kayit).sonuc_kaydet(**form)
+                kaydedildi = self.db.sonuc_kaydet(uyari_id, **form)
         except (ValueError, TypeError) as hata:
             return self._hatali(str(hata))
         if not kaydedildi:

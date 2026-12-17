@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from medisense.sensor import Olcum  # noqa: E402
-from medisense.takip import TakipYoneticisi, Uyari, Yatak, YatakDurumu  # noqa: E402
+from medisense.takip import Sonuc, TakipYoneticisi, Uyari, Yatak, YatakDurumu  # noqa: E402
 
 BASLANGIC = datetime(2026, 12, 17, 10, 0, 0)
 
@@ -148,6 +148,35 @@ class TakipYoneticisiTestleri(unittest.TestCase):
             self.olc(12, 2, yatak_id)
             self.olc(80, 4, yatak_id)
         self.assertEqual([u.yatak_id for u in self.takip.aktif_uyarilar()], [2, 1])
+
+class SonucTestleri(unittest.TestCase):
+
+    def setUp(self):
+        self.uyari = Uyari(yatak_id=1, baslangic=BASLANGIC)
+
+    def kapat(self):
+        self.uyari.mudahale_et(hemsire_id=1, zaman=BASLANGIC + timedelta(seconds=20))
+
+    def test_sonuc_sureyi_degistirmez(self):
+        self.kapat()
+        self.uyari.sonuc_kaydet("dusme", yaralanma="hafif", hekime_bildirildi=True)
+        self.assertEqual(self.uyari.sonuc, Sonuc.DUSME)
+        self.assertEqual(self.uyari.yaralanma, "hafif")
+        self.assertEqual(self.uyari.sure_sn(), 20)
+
+    def test_acik_uyariya_sonuc_yazilmaz(self):
+        with self.assertRaises(ValueError):
+            self.uyari.sonuc_kaydet("su")
+
+    def test_kurallara_uymayan_sonuc_reddedilir(self):
+        self.kapat()
+        with self.assertRaises(ValueError):
+            self.uyari.sonuc_kaydet("bilinmeyen")
+        with self.assertRaises(ValueError):
+            self.uyari.sonuc_kaydet("su", yaralanma="hafif")
+        with self.assertRaises(ValueError):
+            self.uyari.sonuc_kaydet("diger")
+        self.assertIsNone(self.uyari.sonuc)
 
 if __name__ == "__main__":
     unittest.main()

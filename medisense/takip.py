@@ -3,6 +3,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
+class Sonuc(Enum):
+    """Müdahaleden sonra seçilen yataktan kalkma nedeni ("Ne oldu?" formu)."""
+    TUVALET = "tuvalet"
+    SU = "su"
+    YURUYUS = "yuruyus"
+    HUZURSUZ = "huzursuz"
+    DUSME = "dusme"
+    YANLIS = "yanlis"
+    DIGER = "diger"
 
 @dataclass
 class Uyari:
@@ -12,6 +21,10 @@ class Uyari:
     mudahale: datetime | None = None
     hemsire_id: int | None = None
     uyari_id: int | None = None
+    sonuc: Sonuc | None = None
+    yaralanma: str | None = None
+    hekime_bildirildi: bool = False
+    not_metni: str | None = None
 
     def acik_mi(self):
         """Henüz müdahale edilmediyse True."""
@@ -41,6 +54,23 @@ class Uyari:
         if sure <= kritik_sn:
             return "gec"
         return "kritik"
+
+    def sonuc_kaydet(self, sonuc, yaralanma=None, hekime_bildirildi=False, not_metni=None):
+        """Hastanın neden kalktığını yazar. Müdahale süresini değiştirmez."""
+        if self.acik_mi():
+            raise ValueError("Önce uyarıya müdahale edilmeli.")
+        try:
+            secilen = Sonuc(sonuc)
+        except ValueError:
+            raise ValueError(f"Geçersiz sonuç: {sonuc}") from None
+        if yaralanma is not None and secilen != Sonuc.DUSME:
+            raise ValueError("Yaralanma bilgisi yalnızca düşme sonucunda girilir.")
+        if secilen == Sonuc.DIGER and not (not_metni or "").strip():
+            raise ValueError("'Diğer' seçildiğinde kısa bir not yazılmalı.")
+        self.sonuc = secilen
+        self.yaralanma = yaralanma
+        self.hekime_bildirildi = hekime_bildirildi
+        self.not_metni = not_metni
 
 class YatakDurumu(Enum):
     """Bir yatağın ekranda görünen durumu."""
@@ -186,4 +216,4 @@ class TakipYoneticisi:
     def aktif_uyarilar(self):
         """Açık uyarılar, en eskisi üstte."""
         acik = [y.acik_uyari for y in self._yataklar.values() if y.acik_uyari is not None]
-        return sorted(acik, key=lambda uyari: uyari.baslangic)
+        return sorted(acik, key=lambda uyari: uyari.baslangic)

@@ -677,11 +677,31 @@ def takip_kontrolleri(d, db, pencere):
         assert d.js("Object.keys(S.alarms).length") == 0
         kopru_cagir(d, "arduino_kes")
 
+    def gecmis_veritabanindan():
+        pencere.reload()
+        assert d.sayfa_yuklensin()
+        assert d.bekle("dlg.open && !!document.getElementById('girisSifre')")
+        giris_formu_doldur(d, "selin", "demo1234")
+        assert d.bekle("!dlg.open && kayit.yataklar.length > 0")
+        kayitlar = db.uyari_gecmisi()
+        assert d.js("history.map(h => h.uyariId).join()") == ",".join(str(u["id"]) for u in kayitlar)
+        d.js("go(5); true")
+        assert d.js("document.querySelectorAll('.log tr:not(.pending) td:first-child').length") == len(kayitlar)
+        d.js("go(0); true")
+        assert "NaN" not in d.js("view.textContent")
+
+    def gecmis_bosken_hata_yok():
+        d.js("gecmisiYukle([]); go(0); true")
+        metin = d.js("view.textContent")
+        assert "NaN" not in metin and "Infinity" not in metin
+
     d.kontrol("Arduino bağlanınca hasta yatakta görülüyor", kart_baglaniyor)
     d.kontrol("Hasta kalkınca TakipYoneticisi alarm açıyor (ekran, kayıt, buzzer)", hasta_kalkinca_alarm)
     d.kontrol("Hasta dönse de alarm açık kalıyor", donunce_alarm_suruyor)
     d.kontrol("Müdahale alarmı kapatıyor, izleme yeniden başlıyor", mudahale_kapatiyor)
     d.kontrol("Sensör arızası ile bağlantı kopması ayrı gösteriliyor", ariza_ve_baglanti_ayri)
+    d.kontrol("Geçmiş ve genel bakış veritabanındaki kayıtları gösteriyor", gecmis_veritabanindan)
+    d.kontrol("Kayıt yokken genel bakış bozulmuyor", gecmis_bosken_hata_yok)
 
 
 def main():

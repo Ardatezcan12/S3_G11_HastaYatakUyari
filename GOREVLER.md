@@ -2,12 +2,14 @@
 
 17 Aralık 2026 · S3 G11
 
-201/A yatağında sensörü, ekrandaki uyarıyı ve buzzer’ı birlikte denedik. USB’yi çıkarıp tekrar taktığımızda bağlantı geri geldi. Arda uzaktan müdahale kaydını güncelledi. Sırada iki bilgisayarlı prova ve Python takip katmanının entegrasyonu var.
+Oğuz takip katmanını köprüye bağladı: hastanın yataktan kalktığına artık Python’daki `TakipYoneticisi` karar veriyor. Bu sürümü 201/A’da gerçek kartla denedik. Alarm, kırmızı LED ve buzzer birlikte çalıştı, USB çekilince ekranda **Bağlantı yok** göründü. Sırada iki bilgisayarlı prova, Windows denemesi ve teslim belgeleri var.
 
 ## Birlikte yapacaklarımız
 
 - [ ] **Mert ve Arda** — Selin’in bilgisayarında uyarı açalım. Emre ikinci bilgisayardan müdahale etsin. Uygulamayı yeniden açtığımızda da geçmişte Emre’nin adını görmeliyiz.
-- [ ] **Oğuz ve Mert** — Oğuz takip kodunu bağladıktan sonra 201/A testini gerçek sensörle tekrarlayalım. Kısa hareket alarm başlatmamalı. Hasta geri döndüğünde açık alarm sürmeli ve aynı olay için ikinci kayıt açılmamalı.
+- [x] **Oğuz ve Mert** — Takip kodu bağlandıktan sonra 201/A testini gerçek sensörle tekrarladık. Hasta kalkınca alarm, LED ve buzzer çalıştı; USB çekilince **Bağlantı yok** göründü, takınca ölçüm geri geldi.
+- [ ] **Mert ve Oğuz** — Aynı yatakta tekrar eden alarmı ve hasta geri döndüğünde alarmın açık kaldığını iki bilgisayarlı provada da kontrol edelim.
+- [ ] **Hepimiz** — Windows bilgisayarda Arduino bağlantısını ve uygulamanın başka bir bilgisayarda kurulup çalışmasını deneyelim.
 - [ ] **Hepimiz** — ieüLearn’de teslimin tam olarak saat kaçta kapandığını kontrol edelim.
 
 ## Mert Mustafa Arısoy
@@ -26,10 +28,13 @@
 - [x] [Arduino rehberini](arduino/README.md) ve sensör UML açıklamasını güncelledim.
 - [x] Uygulamanın 24 ekranını açıklamalarıyla belgeledim ve sunumu hazırladım.
 - [x] README’ye kişisel yapay zekâ kullanım beyanımı ekledim.
-- [ ] Son sürümde değişen ekranları yenileyip teslim günü son commit’ten sonra `commit_gecmisi.pdf` dosyasını hazırlayacağım.
-- [ ] Sunumda gerçek ölçümle simülasyonu nasıl ayırdığımı ve USB bağlantısı kesildiğinde ekranda ne değiştiğini göstereceğim.
+- [x] Takip katmanı bağlandıktan sonra 201/A’yı gerçek kartla yeniden denedim.
+- [x] [Arduino rehberini](arduino/README.md) ve [sensör UML’ini](docs/uml/sensor.md) yeni akışa göre güncelledim: ölçüm köprüden `TakipYoneticisi`’ne gidiyor, alarm `sensor_alarmi` sinyaliyle arayüze geliyor.
+- [ ] Değişen ekranları yeniden alıp `ekran_goruntuleri.pdf` ve `sunum.pdf` dosyalarını güncelleyeceğim.
+- [ ] Teslim günü son commit’ten sonra commit sayfalarını ve Contributors grafiğini `commit_gecmisi.pdf` dosyasında birleştireceğim. Üç teslim belgemi Arda’ya ileteceğim.
+- [ ] Sunumda `SensorKaynagi` kalıtımını, gerçek ölçümle simülasyonun nasıl ayrıldığını, okuma thread’ini, ortak uyarı kanalını ve USB kesilince ekranda ne değiştiğini göstereceğim.
 
-Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 25 cm ölçülmesini bekliyoruz. Sensörün yataktaki yeri kesinleşince mesafeleri o konumda yeniden denememiz gerekiyor.
+Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 25 cm ölçülmesini bekliyoruz. Bu değerler [`takip.py`](medisense/takip.py) içinde. Sensörün yataktaki yeri kesinleşince mesafeleri o konumda yeniden denememiz gerekiyor.
 
 ## Arda Tezcan
 
@@ -48,12 +53,12 @@ Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 2
 ### Yatak takibi ve müdahale
 
 - [x] [Uyari sınıfında](medisense/takip.py) müdahale süresini hesapladım. Hızlı, geç ve kritik ayrımı için [sınır değerlerini](tests/test_takip.py) test ettim.
-- [x] Yatak sınıfını ve durum testlerini `oguz/takip` dalında hazırladım.
-- [ ] Yatak sınıfını ve testlerini ana dala birleştireceğim.
-- [ ] Yataktan çıkış kararını arayüzdeki `usbSample` işlevinden Python’daki `TakipYoneticisi` sınıfına taşıyacağım. Sensör arızasıyla bağlantı kesintisini ayrı göstereceğim.
-- [ ] Aynı yatakta ikinci bir uyarı açılmadığını ve alarmın müdahaleye kadar sürdüğünü Python testleriyle doğrulayacağım.
-- [ ] Müdahale sonucunu `Uyari` sınıfına bağlayacağım. Canlı takip, genel bakış, yataklar ve geçmiş ekranlarındaki bilgileri Python kayıtlarıyla karşılaştıracağım.
-- [ ] Takip bölümünün UML çizimini ve README açıklamasını hazırlayacağım. Değişen ekranları Mert’e bildireceğim.
+- [x] Yatak sınıfını ve durum testlerini ana dala birleştirdim.
+- [x] Yataktan çıkış kararını arayüzdeki `usbSample` işlevinden Python’daki `TakipYoneticisi` sınıfına taşıdım ve köprüye bağladım. Sensör arızası ile bağlantı kesintisi ekranda ayrı görünüyor. `usbSample` yalnızca tarayıcıdaki önizlemede karar veriyor.
+- [x] Aynı yatakta ikinci uyarı açılmadığını, kısa hareketin alarm vermediğini ve alarmın hasta dönse de müdahaleye kadar sürdüğünü [Python testleriyle](tests/test_takip.py) doğruladım.
+- [x] Müdahale sonucunu `Uyari` sınıfına bağladım. Genel bakış ve geçmiş ekranları kayıtları veritabanından alıyor.
+- [x] Takip bölümünün [UML çizimini](docs/uml/takip.md), birleşik [sınıf diyagramını](sinif_diyagrami.pdf), README açıklamasını ve yapay zekâ kullanım beyanımı hazırladım.
+- [ ] Değişen ekranları Mert’e bildireceğim.
 - [ ] Sunumda hastanın geri dönmesiyle hemşirenin müdahalesi arasındaki farkı ve sayacın ne zaman durduğunu anlatacağım.
 
 ## Arayüzde çalışan özellikler
