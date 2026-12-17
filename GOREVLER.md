@@ -56,8 +56,9 @@ Testte önce 1 saniye boyunca en fazla 20 cm, ardından 3 saniye boyunca en az 2
 - [x] Yatak sınıfını ve durum testlerini ana dala birleştirdim.
 - [x] Yataktan çıkış kararını arayüzdeki `usbSample` işlevinden Python’daki `TakipYoneticisi` sınıfına taşıdım ve köprüye bağladım. Sensör arızası ile bağlantı kesintisi ekranda ayrı görünüyor. `usbSample` yalnızca tarayıcıdaki önizlemede karar veriyor.
 - [x] Aynı yatakta ikinci uyarı açılmadığını, kısa hareketin alarm vermediğini ve alarmın hasta dönse de müdahaleye kadar sürdüğünü [Python testleriyle](tests/test_takip.py) doğruladım.
-- [ ] Müdahale sonucunu `Uyari` sınıfına bağlayacağım. Canlı takip, genel bakış, yataklar ve geçmiş ekranlarındaki bilgileri Python kayıtlarıyla karşılaştıracağım.
-- [ ] Takip bölümünün UML çizimini ve README açıklamasını hazırlayacağım. Değişen ekranları Mert’e bildireceğim.
+- [x] Müdahale sonucunu `Uyari` sınıfına bağladım. Genel bakış ve geçmiş ekranları kayıtları veritabanından alıyor.
+- [x] Takip bölümünün [UML çizimini](docs/uml/takip.md), birleşik [sınıf diyagramını](sinif_diyagrami.pdf), README açıklamasını ve yapay zekâ kullanım beyanımı hazırladım.
+- [ ] Değişen ekranları Mert’e bildireceğim.
 - [ ] Sunumda hastanın geri dönmesiyle hemşirenin müdahalesi arasındaki farkı ve sayacın ne zaman durduğunu anlatacağım.
 
 ## Arayüzde çalışan özellikler

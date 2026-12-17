@@ -87,9 +87,10 @@ SQLite (hastane.db)                       Arduino UNO (USB seri port)         nt
 - `main.py` pencereyi açar, `Kopru` nesnesini sayfaya bağlar.
 - `Kopru` metotları `{"ok": true, "veri": ...}` ya da `{"ok": false, "mesaj": "..."}` biçiminde JSON döndürür.
 - `MediSense.html` tarayıcıda doğrudan açılırsa köprü olmadığı için yerleşik örnek verilerle çalışır, hiçbir şey kaydetmez.
-- Arduino Python'dan bağlanır. Arayüzdeki **Arduino bağla** düğmesi `Kopru.arduino_bagla` metodunu çağırır, port açılır ve `ArduinoSensor` ölçümleri ayrı bir thread'de okur. Her ölçüm `arduino_olcum` sinyaliyle arayüze gider. Arayüz alarm kararını verince `Kopru.arduino_alarm` karttaki LED ve buzzer'ı açar ya da kapatır. Pencere kapanınca `arduino_kes` alarmı kapatır ve portu bırakır. Ayrıntılar: [arduino/README.md](arduino/README.md).
+- Arduino Python'dan bağlanır. Arayüzdeki **Arduino bağla** düğmesi `Kopru.arduino_bagla` metodunu çağırır, port açılır ve `ArduinoSensor` ölçümleri ayrı bir thread'de okur. Her ölçüm `arduino_olcum` sinyaliyle arayüze gider. Alarm açılınca `Kopru.arduino_alarm` karttaki LED ve buzzer'ı açar ya da kapatır. Pencere kapanınca `arduino_kes` alarmı kapatır ve portu bırakır. Ayrıntılar: [arduino/README.md](arduino/README.md).
 - Uyarılar ekipteki diğer bilgisayarlara da gider (`medisense/ortak_kanal.py`, ücretsiz ntfy.sh servisi üzerinden). Bir bilgisayarda açılan uyarı, uygulaması açık olan herkeste çalar. Herhangi birinde **Müdahale edildi**'ye basılınca hepsinde kapanır. Arayüz `Kopru.uyari_paylas` ile gönderir, başkalarından gelenler `uzak_uyari` sinyaliyle gelir. Uzaktan gelen uyarı yerel veritabanına yazılmaz; kaydı, uyarıyı açan bilgisayar tutar. İnternetsiz demo için kanal `MEDISENSE_KANAL=kapali` ortam değişkeniyle kapatılır (PowerShell: `$env:MEDISENSE_KANAL = "kapali"`, ardından uygulamayı aynı pencereden başlatın).
-- Alarm kararı şimdilik arayüzde (JavaScript) veriliyor. `medisense/takip.py` içinde müdahale süresini hesaplayan `Uyari` sınıfı var. Alarm durum makinesi (`TakipYoneticisi`) henüz yazılmadı ve uygulamaya bağlı değil. Bkz. [GOREVLER.md](GOREVLER.md).
+- Alarm kararını `medisense/takip.py` içindeki `TakipYoneticisi` verir. Hasta önce 1 sn yatakta görülür (20 cm ve altı), sonra 3 sn boyunca 25 cm ve üstü ölçülürse uyarı açılır ve `sensor_alarmi` sinyaliyle arayüze gider. Uyarı yalnızca **Müdahale edildi** ile kapanır, hasta geri dönse de sürer. Geçersiz ölçüm "Sensör arızası", veri kesilmesi "Bağlantı yok" olarak ayrı görünür. Ayrıntılar: [docs/uml/takip.md](docs/uml/takip.md).
+- **Uyarı geçmişi** ve **Genel bakış** veritabanındaki son 50 müdahaleyi gösterir. Süreyi ve hızlı / geç / kritik ayrımını `Uyari` sınıfı hesaplar, "Ne oldu?" formunun kurallarını da o denetler.
 
 ## Testler
 
@@ -106,11 +107,12 @@ Testler geçici bir veritabanı kullanır, asıl `hastane.db` dosyasına dokunma
 |---|---|
 | `main.py`, `baslat.bat` | Uygulamayı başlatır |
 | `MediSense.html` | Arayüz |
-| `medisense/` | Python paketi: `modeller.py` (Kisi, Hasta, Hemsire), `kayit.py` (veritabanı erişimi), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `ortak_kanal.py` (ekiple uyarı paylaşımı), `takip.py` (uyarı ve müdahale süresi) |
+| `medisense/` | Python paketi: `modeller.py` (Kisi, Hasta, Hemsire), `kayit.py` (veritabanı erişimi), `kopru.py` (arayüz köprüsü), `sensor.py` (Arduino ve simülasyon), `ortak_kanal.py` (ekiple uyarı paylaşımı), `takip.py` (yatak takibi, alarm kararı, müdahale süresi ve sonucu) |
 | `sql/sema.sql` | Veritabanı şeması |
 | `sql/ornek_veri.sql` | Örnek veri, SQL `INSERT` olarak |
 | `seed.py` | Aynı örnek veriyi veritabanına ekleyen betik |
-| `docs/` | [SQL belgesi](docs/SQL_belgesi.md) ve [UML çizimleri](docs/uml/kayit_ve_kopru.md) |
+| `docs/` | [SQL belgesi](docs/SQL_belgesi.md) ve UML çizimleri: [kayıtlar ve köprü](docs/uml/kayit_ve_kopru.md), [sensör](docs/uml/sensor.md), [takip](docs/uml/takip.md) |
+| `sinif_diyagrami.pdf` | Üç bölümün birleşik sınıf diyagramı |
 | `tests/` | Birim ve duman testleri |
 | `arduino/` | Arduino yazılımı, devre şeması ve donanım testi |
 
@@ -137,3 +139,9 @@ ChatGPT ve Codex’ten arayüz prototipi (`MediSense.html`), uyarı sesleri, Ard
 Projenin bana ait bölümlerini geliştirirken Claude ve Claude Code (Claude Opus 5.5, Claude Sonnet 5.5) kullandım. SQLite veritabanı katmanı, model sınıfları, kullanıcı girişi ve yetkilendirme ile Python–arayüz köprüsünün kodunun yazılmasında yoğun şekilde destek aldım.
 
 Testlerin yazılması, hataların bulunup düzeltilmesi (ortak uyarılarda müdahale eden hemşirenin yanlış kaydedilmesi dahil), `veritabani.sql` ve `hastane.db` dosyalarının hazırlanması, README, SQL belgesi ve UML diyagramı ile Git ve GitHub işlemlerinde de bu araçlardan yararlandım. Bunlar dışında bir yapay zekâ aracı kullanmadım.
+
+### Oğuz Kaan Kutal
+
+Projenin bana ait bölümünü geliştirirken Claude (Claude Opus 5.5) kullandım. `medisense/takip.py` içindeki `Uyari`, `Yatak` ve `TakipYoneticisi` sınıfları ile `tests/test_takip.py` testlerinde destek aldım: Claude'un önerdiği kodu projeye ekledim, testlerini bilgisayarımda çalıştırdım.
+
+Takip sınıflarının köprüye (`medisense/kopru.py`) ve arayüze (`MediSense.html`) bağlanması, geçmiş ekranının veritabanına bağlanması ve bunların testleri Claude tarafından hazırlandı. UML çizimleri, `sinif_diyagrami.pdf`, README açıklamaları, hata ayıklama ile Git ve GitHub adımlarında da Claude'dan destek aldım.

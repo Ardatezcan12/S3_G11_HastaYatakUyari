@@ -99,6 +99,7 @@ classDiagram
 
     class Kopru {
         +arduino_olcum: Signal(float)$
+        +sensor_alarmi: Signal(str)$
         +uzak_uyari: Signal(str)$
         +kanal_durumu: Signal(bool)$
         +db: Veritabani
@@ -107,6 +108,8 @@ classDiagram
         -_seri_ac
         -_sensor: ArduinoSensor | None
         -_cikis: ArduinoCikis | None
+        -_takip: TakipYoneticisi | None
+        -_yatak: Yatak | None
         +Kopru(veritabani, parent=None, seri_ac=None, kanal=None)
         -_basarili(veri=None)$ str
         -_hatali(mesaj)$ str
@@ -131,6 +134,8 @@ classDiagram
         +sonuc_kaydet(uyari_id, bilgi_json) str
         +aktif_hemsire_id() str
         -_olcum_ilet(olcum) None
+        +sensor_durumu() str
+        +sensor_uyarisini_kapat() str
         +arduino_bagla(port="") str
         +arduino_kes() str
         +arduino_alarm(acik) str
@@ -161,6 +166,12 @@ classDiagram
     ArduinoSensor --> SeriBaglanti : okur
     ArduinoCikis --> SeriBaglanti : yazar
 
+    class TakipYoneticisi {
+        <<takip.py>>
+    }
+
+    Kopru *-- "0..1" TakipYoneticisi : _takip
+
     class OrtakUyariKanali {
         <<ortak_kanal.py>>
     }
@@ -180,7 +191,7 @@ classDiagram
 - `Kopru` bir `Veritabani` nesnesini kullanır ama onu kendisi oluşturmaz. Nesne dışarıdan, kurucuya verilir (`main.py`, testler). Bu yüzden ilişki toplama (aggregation) olarak çizildi. Testler aynı `Kopru` sınıfını geçici bir veritabanıyla çalıştırabilir.
 - Giriş yapan hemşire `Kopru.aktif_hemsire` alanında tutulur. Oturum yoksa `None` olur.
 - `Kopru`, `ArduinoSensor` ve `ArduinoCikis` nesnelerini kendisi oluşturur ve yok eder: `arduino_bagla` bir `SeriBaglanti` açıp ikisini aynı porta bağlar, `arduino_kes` alarmı kapatıp portu bırakır. Bu nesneler `Kopru` dışında yaşamadığı için ilişki bileşim (composition) olarak çizildi. Kart bağlı değilken iki alan da `None`'dır.
-- `arduino_olcum` bir Qt sinyalidir ve sınıf düzeyinde tanımlanır. `ArduinoSensor` okuma thread'inde her ölçümü `_olcum_ilet` ile bu sinyale verir; Qt ölçümü arayüze ana thread üzerinden iletir. Geçersiz ölçümde değer `-1` olur. Alarm kararını arayüz verir, `arduino_alarm` yalnızca LED ve buzzer komutunu karta iletir.
+- `arduino_olcum` bir Qt sinyalidir ve sınıf düzeyinde tanımlanır. `ArduinoSensor` okuma thread'inde her ölçümü `_olcum_ilet` ile bu sinyale verir; Qt ölçümü arayüze ana thread üzerinden iletir. Geçersiz ölçümde değer `-1` olur. Aynı ölçüm `TakipYoneticisi`'ne de verilir; alarm açılırsa `sensor_alarmi` sinyali yayınlanır ([takip UML'i](takip.md)). `arduino_alarm` yalnızca LED ve buzzer komutunu karta iletir.
 - `Kopru`, ekipteki diğer bilgisayarlarla uyarı paylaşmak için bir `OrtakUyariKanali` kullanır. Kanal `main.py`'de oluşturulup kurucuya verilir; `MEDISENSE_KANAL=kapali` ise `None`'dır. Bu yüzden ilişki toplama (aggregation) olarak çizildi. Arayüz `uyari_paylas` ile uyarının açıldığını ya da kapandığını bildirir; başka bilgisayardan gelen olay `_uzak_olay_ilet` ile `uzak_uyari` sinyaline, bağlantı durumu `kanal_durumu` sinyaline verilir. Uzaktan gelen uyarı yerel veritabanına yazılmaz; kaydı, uyarıyı açan bilgisayar tutar.
 - `Veritabani`, tablo satırlarını `Hasta` ve `Hemsire` nesnelerine çevirir. Yatak ve uyarı satırları `sqlite3.Row` olarak döner, çünkü `Yatak` ve `Uyari` sınıfları Oğuz'un bölümündedir (`medisense/takip.py`).
 

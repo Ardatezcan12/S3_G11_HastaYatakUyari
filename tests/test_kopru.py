@@ -402,6 +402,17 @@ class KopruUyariZinciriTestleri(unittest.TestCase):
         self.assertIsNone(cevap(self.kopru.yatak_icin_uyari_olustur("999", "Z"))["veri"])
         self.assertEqual(self.db.bekleyen_uyarilar(), [])
 
+    def test_gecmis_suresi_ve_seviyesi(self):
+        for saat, saniye in ((10, 15), (11, 16), (12, 46)):
+            baslangic = datetime(2026, 12, 17, saat, 0, 0)
+            uyari_id = self.db.uyari_olustur(self.yatak_a, zaman=baslangic.isoformat())
+            bitis = baslangic + timedelta(seconds=saniye)
+            self.db.mudahale_edildi(uyari_id, self.selin_id, zaman=bitis.isoformat())
+        gecmis = cevap(self.kopru.baslangic_verisi())["veri"]["gecmis"]
+        self.assertEqual([(u["sure_sn"], u["seviye"]) for u in gecmis],
+                         [(46, "kritik"), (16, "gec"), (15, "hizli")])  # en yeni üstte
+        self.assertEqual((gecmis[0]["hasta_ad"], gecmis[0]["hemsire_ad"]), ("Deniz A.", "Selin Y."))
+
     def test_sonuc_kaydet(self):
         self.kopru.giris("selin", "demo1234")
         uyari_id = cevap(self.kopru.yatak_icin_uyari_olustur("201", "A"))["veri"]
