@@ -6,9 +6,9 @@ Bu belge Arda Tezcan'ın bölümündeki beş sınıfı gösterir:
 
 | Sınıf | Dosya | Görevi |
 |---|---|---|
-| `Kisi` | `medisense/kayit.py` | Hasta ve Hemsire'nin soyut taban sınıfı: ortak alanlar ve kurallar |
-| `Hasta` | `medisense/kayit.py` | Yatan hasta kaydı (veri sınıfı) |
-| `Hemsire` | `medisense/kayit.py` | Nöbetçi hemşire kaydı (veri sınıfı) |
+| `Kisi` | `medisense/modeller.py` | Hasta ve Hemsire'nin soyut taban sınıfı: ortak alanlar ve kurallar |
+| `Hasta` | `medisense/modeller.py` | Yatan hasta kaydı (veri sınıfı) |
+| `Hemsire` | `medisense/modeller.py` | Nöbetçi hemşire kaydı (veri sınıfı) |
 | `Veritabani` | `medisense/kayit.py` | SQLite erişimi. Projedeki bütün SQL burada. |
 | `Kopru` | `medisense/kopru.py` | Arayüzün (MediSense.html) QWebChannel ile çağırdığı metotlar, Arduino bağlantısı |
 
@@ -35,7 +35,9 @@ classDiagram
         +kullanici_adi: str
         +dahili: str | None
         +vardiya: str | None
+        +rol: str = "hemsire"
         -_ek_kurallar() None
+        +yonetici_mi() bool
     }
 
     class Hasta {
@@ -87,6 +89,12 @@ classDiagram
         +mudahale_edildi(uyari_id, hemsire_id, zaman=None) bool
         +sonuc_kaydet(uyari_id, sonuc, yaralanma, hekime_bildirildi, not_metni) bool
         +uyari_gecmisi(limit=50) list~Row~
+        -_yonetici_yoksa_ata(baglanti)$ None
+        -_yonetici_sayisi(baglanti)$ int
+        +ayar_getir(anahtar, varsayilan=None) str | None
+        +ayar_kaydet(anahtar, deger) None
+        +esikleri_getir() tuple
+        +esikleri_kaydet(hizli_sn, kritik_sn) None
     }
 
     class Kopru {
@@ -104,6 +112,10 @@ classDiagram
         -_hatali(mesaj)$ str
         -_satirlar(satirlar)$ list~dict~
         -_giris_yapildi_mi() bool
+        -_yonetici_mi() bool
+        -_esikler() dict
+        +esikler() str
+        +esikleri_kaydet(hizli_sn, kritik_sn) str
         +baslangic_verisi() str
         +giris(kullanici_adi, sifre) str
         +cikis() str
@@ -115,6 +127,7 @@ classDiagram
         +yatak_icin_uyari_olustur(oda_no, yatak_no) str
         +uyari_olustur(yatak_id) str
         +mudahale_edildi(uyari_id) str
+        +uzak_mudahale_edildi(uyari_id, kim) str
         +sonuc_kaydet(uyari_id, bilgi_json) str
         +aktif_hemsire_id() str
         -_olcum_ilet(olcum) None
