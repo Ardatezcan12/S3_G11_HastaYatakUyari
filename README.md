@@ -132,7 +132,7 @@ Proje görsellerini ve animasyonlarını hazırlarken Gemini Nano Banana Pro 3 v
 
 Arduino ile MediSense arayüzü arasındaki iletişimi sağlayan Python köprüsünü kurarken Claude Opus 5.5 High’dan destek aldım. Projenin diğer bölümlerinde ise Claude’u yalnızca takıldığım bazı noktalarda kullandım.
 
-ChatGPT ve Codex’ten arayüz prototipi (`MediSense.html`), uyarı sesleri, Arduino prototip yazılımı, devre şeması ve donanım testleri için destek aldım. Projeyi incelerken hataların tespitinde ve test sonuçlarının yorumlanmasında da bu araçlardan yararlandım. Ekran görüntülerini, proje belgelerini ve sunum taslağını Codex desteğiyle hazırladım.
+ChatGPT ve Codex’ten arayüz prototipi (`MediSense.html`), uyarı sesleri, Arduino prototip yazılımı, devre şeması ve donanım testleri için destek aldım. Projeyi incelerken hataların tespitinde ve test sonuçlarının yorumlanmasında da bu araçlardan yararlandım. Ekran görüntülerini ve proje belgelerini Codex ve Claude Code desteğiyle hazırladım. Sunumun son hâlini (`sunum.pptx` ve `sunum.pdf`: yerleşim, çizimler ve animasyonlar) ve `commit_gecmisi.pdf` dosyasını Claude Code (Claude Opus 5.5) ile hazırladım. Sunumdaki yatak, sensör ve kalkan görselleri uygulamanın kendi görselleridir; diğer çizimler sunum için üretildi.
 
 ### Arda Tezcan
 
