@@ -125,7 +125,7 @@ body:not(.calm) .tile.is-alarm{animation:beat 1.6s ease-in-out infinite}
 /* Floor plan */
 .floor{border:2px solid var(--ink);border-radius:16px;background:var(--sheet);display:grid;grid-template-columns:repeat(3,1fr);overflow:hidden}
 .room{padding:16px;border-right:2px solid var(--ink);position:relative}
-.room:nth-child(3){border-right:0}
+.room:nth-child(3n){border-right:0}
 .room::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--ink) 38%,transparent 38% 62%,var(--ink) 62%)}
 .room h2{color:var(--muted);font-size:14px;font-weight:600;margin-bottom:12px}
 .room button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:10px;padding:10px 12px;background:var(--sheet2);font-weight:400;min-height:66px}
@@ -711,13 +711,13 @@ function live(){
   const n=beds.filter(b=>b.patient).length,open=Object.keys(S.alarms).length
   const seg=(t,on,cmd)=>'<button aria-pressed="'+on+'" onclick="'+cmd+';render()">'+t+'</button>'
   let h='<div class="headrow"><div><h1>Canlı takip</h1><div class="facts">'
-    +(S.mine?'<span><b>'+beds.filter(b=>b.nurse===ME).length+'</b> hastam</span>':'<span><b>6</b> yatak</span><span><b>'+n+'</b> dolu</span><span><b>'+(6-n)+'</b> boş</span>')
+    +(S.mine?'<span><b>'+beds.filter(b=>b.nurse===ME).length+'</b> hastam</span>':'<span><b>'+beds.length+'</b> yatak</span><span><b>'+n+'</b> dolu</span><span><b>'+(beds.length-n)+'</b> boş</span>')
     +'<span><b>'+open+'</b> açık uyarı</span></div></div>'
     +'<div class="tools"><div class="seg">'+seg('Tüm servis',!S.mine,'S.mine=false')+seg('Hastalarım',S.mine,'S.mine=true')+'</div><div class="seg">'+seg('Kartlar',!S.plan,'S.plan=false')+seg('Kat planı',S.plan,'S.plan=true')+'</div></div></div>'
   if(S.plan){
     const cell=b=>{const off=S.mine&&b.nurse!==ME,al=S.alarms[b.key],cls=al?'is-alarm':!b.patient?'is-empty':''
       return '<button class="'+cls+'" '+(off?'disabled':'')+(al?' data-lvof="'+b.key+'" data-lv="fast"':'')+' onclick="detail(\''+b.key+'\')"><span class="glyph"></span><div><b>Yatak '+b.bed+'</b><span>'+(off?'Filtre dışı':b.patient||'Boş')+'</span></div>'+(al?timer(b.key):'')+'</button>'}
-    return h+'<div class="floor">'+['201','202','203'].map(r=>'<div class="room"><h2>Oda '+r+'</h2>'+beds.filter(b=>b.room===r).map(cell).join('')+'</div>').join('')+'<div class="hall"><span>Koridor</span><span>Hemşire istasyonu</span></div></div>'
+    return h+'<div class="floor">'+[...new Set(beds.map(b=>b.room))].map(r=>'<div class="room"><h2>Oda '+r+'</h2>'+beds.filter(b=>b.room===r).map(cell).join('')+'</div>').join('')+'<div class="hall"><span>Koridor</span><span>Hemşire istasyonu</span></div></div>'
   }
   return h+'<div class="beds">'+beds.filter(b=>!S.mine||b.nurse===ME).map(b=>{
     const al=S.alarms[b.key],cls=al?'is-alarm':!b.patient?'is-empty':''
@@ -773,7 +773,7 @@ function historyTable(limit){
   return '<div class="card log"><div class="card-head"><h2>'+(limit?'Son müdahaleler':'Tüm uyarılar')+'</h2>'+(limit?'<button class="btn-quiet" onclick="go(5)">Tümünü gör</button>':'')+'</div><table><tr><th>Yatak</th><th>Hasta</th><th>Uyarı</th><th>Müdahale</th><th>Süre</th><th>Durum</th><th>Hemşire</th><th>Sonuç</th></tr>'+rows.join('')+'</table></div>'
 }
 function list(i){
-  if(kopru&&(i===2||i===3))return kayitListesi(i)
+  if(kopru&&(i===2||i===3||i===4))return kayitListesi(i)
   const [f,rows]=tables[i]
   return '<h1>'+names[i]+'</h1><p class="lede">Önizlemede kayıtlar değişmez.</p><div class="card"><div class="card-head"><h2>Örnek kayıtlar</h2><button class="btn-main" onclick="edit(-1)">Yeni kayıt</button></div><table><tr>'+f.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
     +rows.map((r,j)=>'<tr>'+r.map(t=>'<td>'+t+'</td>').join('')+'<td style="text-align:right"><button onclick="edit('+j+')">Düzenle</button> <button class="btn-danger" onclick="edit('+j+',true)">Sil</button></td></tr>').join('')+'</table></div>'
@@ -1136,7 +1136,7 @@ function detail(k){
 }
 
 function edit(j,del=false){
-  if(kopru&&(S.page===2||S.page===3))return kayitFormu(S.page,j<0?null:j,del)
+  if(kopru&&(S.page===2||S.page===3||S.page===4))return kayitFormu(S.page,j<0?null:j,del)
   const [f,rows]=tables[S.page]
   dlg.innerHTML='<h2>'+(del?'Kaydı sil':j<0?'Yeni kayıt':'Kaydı düzenle')+'</h2>'
     +(del?'<p><b>'+rows[j][0]+'</b> kaydı silinsin mi?</p>':f.map((t,i)=>'<label class="field">'+t+'<input value="'+(rows[j]?.[i]||'')+'"></label>').join(''))
@@ -1144,7 +1144,7 @@ function edit(j,del=false){
   dlg.showModal()
 }
 
-// ---- Qt penceresinde hasta ve hemşire kayıtları (Python veritabanından) ----
+// ---- Qt penceresinde hasta, hemşire ve yatak kayıtları (Python veritabanından) ----
 // Tarayıcıda (kopru yokken) list ve edit yukarıdaki önizleme tablolarını kullanır.
 const kayit={hastalar:[],hemsireler:[],yataklar:[]}
 const riskAdi={dusuk:'Düşük',orta:'Orta',yuksek:'Yüksek'}
@@ -1227,10 +1227,13 @@ function sonucuKaydet(h){
 }
 // Canlı takip ve Yataklar ekranları beds dizisini kullanır; hasta ve hemşire adları veritabanından gelir.
 function yataklariGuncelle(){
-  for(const y of kayit.yataklar){
-    const b=byKey(y.oda_no+y.yatak_no)
-    if(b){b.patient=y.hasta_ad||null;b.nurse=y.hemsire_ad||null}
-  }
+  const yeni=kayit.yataklar.map(y=>{
+    const key=y.oda_no+y.yatak_no
+    return {key,room:y.oda_no,bed:y.yatak_no,patient:y.hasta_ad||null,nurse:y.hemsire_ad||null,sensor:key==='201A'?'HC-SR04':'Simülasyon'}
+  })
+  // Açık alarmı olan yatak listeden düşerse alarm ekranı bozulmasın diye alarm kapanana kadar tutulur
+  const eski=beds.filter(b=>S.alarms[b.key]&&!yeni.some(y=>y.key===b.key))
+  beds.splice(0,beds.length,...yeni,...eski)
   tables[4][1]=beds.map(b=>[b.room+' / '+b.bed,b.patient||'—',b.nurse||'—'])
 }
 // Kısa bilgi mesajı. toast() uyarı seviyesi rozeti ekler; kayıt mesajında anlamsız olduğu için kaldırılır.
@@ -1239,25 +1242,35 @@ function bildir(metin){
   $('#toast .level')?.remove()
 }
 const rolAdi={hemsire:'Hemşire',yonetici:'Yönetici'}
+// Kayıt ekranları: sayfa numarası -> kayıt listesi ve köprü metotları
+const kayitTuru={
+  2:{liste:()=>kayit.hastalar,ad:k=>k.ad_soyad,kaydet:'hasta_kaydet',sil:'hasta_sil'},
+  3:{liste:()=>kayit.hemsireler,ad:k=>k.ad_soyad,kaydet:'hemsire_kaydet',sil:'hemsire_sil'},
+  4:{liste:()=>kayit.yataklar,ad:k=>k.oda_no+' / '+k.yatak_no,kaydet:'yatak_kaydet',sil:'yatak_sil'}
+}
+const kopruHazir=metot=>typeof kopru[metot]==='function'
 function kayitListesi(i){
-  const hasta=i===2
-  const basliklar=hasta?['Hasta','Oda / Yatak','Risk','Yatış']:['Hemşire','Kullanıcı adı','Dahili','Vardiya','Rol']
+  const hasta=i===2,yatak=i===4
+  const basliklar=yatak?['Oda / Yatak','Hasta','Hemşire','Sensör']:hasta?['Hasta','Oda / Yatak','Risk','Yatış']:['Hemşire','Kullanıcı adı','Dahili','Vardiya','Rol']
   // Hemşire kayıtlarını yönetici yönetir; hemşire yalnızca kendi satırını düzenleyebilir (PLAN.md 10).
-  const ekleyebilir=hasta||yonetici(),silebilir=ekleyebilir,duzenleyebilir=id=>hasta||yonetici()||id===AKTIF_ID
-  const satirlar=hasta
+  // Yatak tanımları da servis kurulumu sayılır, onları yalnızca yönetici değiştirir.
+  const ekleyebilir=hasta||yonetici(),silebilir=ekleyebilir,duzenleyebilir=id=>hasta||yonetici()||(!yatak&&id===AKTIF_ID)
+  const satirlar=yatak
+    ?kayit.yataklar.map(y=>({id:y.id,hucreler:[y.oda_no+' / '+y.yatak_no,y.hasta_ad||'—',y.hemsire_ad||'—',byKey(y.oda_no+y.yatak_no)?.sensor||'—']}))
+    :hasta
     ?kayit.hastalar.map(h=>({id:h.id,hucreler:[h.ad_soyad,yatakEtiketi(h.yatak_id),riskAdi[h.risk_seviyesi]||h.risk_seviyesi,gunAy(h.yatis_tarihi)]}))
     :kayit.hemsireler.map(h=>({id:h.id,hucreler:[h.ad_soyad,h.kullanici_adi,h.dahili||'—',h.vardiya||'—',rolAdi[h.rol]||h.rol]}))
-  return '<h1>'+names[i]+'</h1><p class="lede">Değişiklikler veritabanına kaydedilir.</p><div class="card"><div class="card-head"><h2>Kayıtlar</h2>'+(ekleyebilir?'<button class="btn-main" onclick="edit(-1)">Yeni kayıt</button>':'<span class="note">Hemşire eklemek ve silmek yönetici yetkisi ister.</span>')+'</div><table><tr>'+basliklar.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
+  return '<h1>'+names[i]+'</h1><p class="lede">'+(kopruHazir(kayitTuru[i].kaydet)?'Değişiklikler veritabanına kaydedilir.':'Liste veritabanından gelir. Kaydetme henüz hazır değil.')+'</p><div class="card"><div class="card-head"><h2>Kayıtlar</h2>'+(ekleyebilir?'<button class="btn-main" onclick="edit(-1)">Yeni kayıt</button>':'<span class="note">'+(yatak?'Yatakları değiştirmek':'Hemşire eklemek ve silmek')+' yönetici yetkisi ister.</span>')+'</div><table><tr>'+basliklar.map(t=>'<th>'+t+'</th>').join('')+'<th></th></tr>'
     +(satirlar.length?'':'<tr><td colspan="'+(basliklar.length+1)+'">Kayıt yok.</td></tr>')
     +satirlar.map(r=>'<tr data-id="'+r.id+'">'+r.hucreler.map(t=>'<td>'+esc(t)+'</td>').join('')+'<td style="text-align:right">'+(duzenleyebilir(r.id)?'<button onclick="edit('+r.id+')">Düzenle</button>':'')+(silebilir?' <button class="btn-danger" onclick="edit('+r.id+',true)">Sil</button>':'')+'</td></tr>').join('')+'</table></div>'
 }
 // Ekleme, düzenleme ya da silme penceresi. id null ise yeni kayıt.
 function kayitFormu(i,id,del){
-  const hasta=i===2
-  const k=(hasta?kayit.hastalar:kayit.hemsireler).find(k=>k.id===id)
+  const hasta=i===2,yatak=i===4
+  const k=kayitTuru[i].liste().find(k=>k.id===id)
   const hataP='<p class="note" id="kayitHata" role="alert" style="color:var(--red)"></p>'
   if(del){
-    dlg.innerHTML='<h2>Kaydı sil</h2><p><b>'+esc(k.ad_soyad)+'</b> kaydı silinsin mi?</p>'+hataP
+    dlg.innerHTML='<h2>Kaydı sil</h2><p><b>'+esc(kayitTuru[i].ad(k))+'</b> kaydı silinsin mi?</p>'+hataP
       +'<div class="actions"><button onclick="dlg.close()">Vazgeç</button><button class="btn-alarm" id="kayitDugme" onclick="kayitSil('+i+','+id+')">Sil</button></div>'
     dlg.showModal()
     return
@@ -1266,7 +1279,12 @@ function kayitFormu(i,id,del){
   const secim=(etiket,kimlik,secenekler,secili)=>'<label class="field">'+etiket+'<select id="'+kimlik+'">'
     +secenekler.map(([deger,metin,kapali])=>'<option value="'+esc(deger)+'"'+(String(deger)===String(secili??'')?' selected':'')+(kapali?' disabled':'')+'>'+esc(metin)+'</option>').join('')+'</select></label>'
   let govde
-  if(hasta){
+  if(yatak){
+    const hemsireler=[['','Hemşire yok']].concat(kayit.hemsireler.map(h=>[h.id,h.ad_soyad]))
+    govde='<div class="inline">'+alan('Oda no','fOda',k?.oda_no)+alan('Yatak no','fYatakNo',k?.yatak_no)+'</div>'
+      +secim('Sorumlu hemşire','fHemsire',hemsireler,k?.hemsire_id)
+      +(k&&yatakKilidi(k)?'<p class="note">'+yatakKilidi(k)+'</p>':'')
+  }else if(hasta){
     // Başka bir hastanın yattığı yatak seçilemez.
     const yataklar=[['','Yatak yok']].concat(kayit.yataklar.map(y=>{
       const dolu=y.hasta_id&&y.hasta_id!==id
@@ -1285,23 +1303,43 @@ function kayitFormu(i,id,del){
   dlg.innerHTML='<form onsubmit="kayitKaydet('+i+','+(k?id:'null')+');return false"><h2>'+(k?'Kaydı düzenle':'Yeni kayıt')+'</h2>'+govde+hataP
     +'<div class="actions"><button type="button" onclick="dlg.close()">Vazgeç</button><button type="submit" class="btn-main" id="kayitDugme">Kaydet</button></div></form>'
   dlg.showModal()
-  $('#fAd').focus()
+  if(yatak&&k&&yatakKilidi(k)){$('#fOda').disabled=$('#fYatakNo').disabled=true;$('#fHemsire').focus();return}
+  $(yatak?'#fOda':'#fAd').focus()
+}
+// Oda ve yatak numarası, yatağın ekrandaki anahtarıdır ("201A"). Anahtara bağlı bir şey varken değiştirilmez.
+function yatakKilidi(y){
+  const key=y.oda_no+y.yatak_no
+  return key==='201A'?'Arduino bu yatağa bağlı, oda ve yatak numarası değiştirilemez.'
+    :S.alarms[key]?'Açık uyarı varken oda ve yatak numarası değiştirilemez.':''
+}
+function yatakKaydet(id){
+  const eski=kayit.yataklar.find(y=>y.id===id),oda=$('#fOda').value.trim(),no=$('#fYatakNo').value.trim(),hata=$('#kayitHata')
+  if(!oda||!no){hata.textContent='Oda ve yatak numarası boş olamaz.';return}
+  if(![oda,no].every(t=>/^[\p{L}\d-]{1,10}$/u.test(t))){hata.textContent='Oda ve yatak numarasında yalnızca harf, rakam ve tire kullanın (en çok 10 karakter).';return}
+  const buyuk=t=>t.toLocaleUpperCase('tr')
+  if(kayit.yataklar.some(y=>y.id!==id&&buyuk(y.oda_no+y.yatak_no)===buyuk(oda+no))){hata.textContent='Bu oda ve yatak numarası zaten kayıtlı.';return}
+  // sensor_id formda yok; güncellemede silinmesin diye olduğu gibi geri gönderilir
+  const hemsire=$('#fHemsire').value
+  const bilgi={id,oda_no:oda,yatak_no:no,hemsire_id:hemsire?+hemsire:null,sensor_id:eski?.sensor_id??null}
+  kayitIslemi('yatak_kaydet',JSON.stringify(bilgi),(id?'Yatak güncellendi: ':'Yatak eklendi: ')+oda+' / '+no)
 }
 function kayitKaydet(i,id){
+  if(i===4)return yatakKaydet(id)
   const hasta=i===2
   const bilgi=hasta
     ?{id,ad_soyad:$('#fAd').value,yatak_id:$('#fYatak').value,risk_seviyesi:$('#fRisk').value}
     :{id,ad_soyad:$('#fAd').value,kullanici_adi:$('#fKullanici').value,dahili:$('#fDahili').value,vardiya:$('#fVardiya').value,rol:$('#fRol')?.value,sifre:$('#fSifre').value}
-  kayitIslemi(hasta?'hasta_kaydet':'hemsire_kaydet',JSON.stringify(bilgi),(id?'Kayıt güncellendi: ':'Kayıt eklendi: ')+bilgi.ad_soyad.trim())
+  kayitIslemi(kayitTuru[i].kaydet,JSON.stringify(bilgi),(id?'Kayıt güncellendi: ':'Kayıt eklendi: ')+bilgi.ad_soyad.trim())
 }
 function kayitSil(i,id){
-  const k=(i===2?kayit.hastalar:kayit.hemsireler).find(k=>k.id===id)
-  kayitIslemi(i===2?'hasta_sil':'hemsire_sil',id,'Kayıt silindi: '+k.ad_soyad)
+  const tur=kayitTuru[i]
+  kayitIslemi(tur.sil,id,'Kayıt silindi: '+tur.ad(tur.liste().find(k=>k.id===id)))
 }
 // Köprü metodunu çağırır. Hata varsa pencerede gösterir (pencere açık kalır),
 // başarılıysa pencereyi kapatıp kayıtları yeniden yükler.
 function kayitIslemi(metot,arguman,basariMesaji){
   const dugme=$('#kayitDugme'),hata=$('#kayitHata')
+  if(!kopruHazir(metot)){hata.textContent='Kaydedilmedi: bu işlem Python köprüsüne henüz eklenmedi ('+metot+').';return}
   dugme.disabled=true;hata.textContent=''
   kopru[metot](arguman,metin=>{
     const c=JSON.parse(metin)
